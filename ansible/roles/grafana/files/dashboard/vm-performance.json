@@ -1,0 +1,103 @@
+{
+  "uid": "vm-performance",
+  "title": "VM Performance",
+  "tags": ["prometheus", "system"],
+  "timezone": "browser",
+  "editable": true,
+  "panels": [
+      {
+        "id": 1,
+        "title": "CPU Usage by VM",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(container_cpu_usage_seconds_total{id=\"/\"}[5m])) by (instance) * 100 / on(instance) group_left machine_cpu_cores",
+            "legendFormat": "{{instance}}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "value": 0, "color": "green" },
+                { "value": 70, "color": "yellow" },
+                { "value": 90, "color": "red" }
+              ]
+            }
+          }
+        },
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 }
+      },
+      {
+        "id": 2,
+        "title": "Memory Usage by VM",
+        "type": "gauge",
+        "targets": [
+          {
+            "expr": "100 * (container_memory_usage_bytes{id=\"/\"} / on(instance) group_left machine_memory_bytes)",
+            "legendFormat": "{{instance}}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "value": 0, "color": "green" },
+                { "value": 70, "color": "yellow" },
+                { "value": 85, "color": "red" }
+              ]
+            }
+          }
+        },
+        "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 }
+      },
+      {
+        "id": 3,
+        "title": "Disk I/O",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(container_fs_reads_bytes_total{id=\"/\"}[5m])) by (instance)",
+            "legendFormat": "Read - {{instance}}"
+          },
+          {
+            "expr": "sum(rate(container_fs_writes_bytes_total{id=\"/\"}[5m])) by (instance)",
+            "legendFormat": "Write - {{instance}}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "Bps"
+          }
+        },
+        "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 }
+      },
+      {
+        "id": 4,
+        "title": "Network Traffic",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "sum(rate(container_network_receive_bytes_total{id=\"/\"}[5m])) by (instance)",
+            "legendFormat": "RX - {{instance}}"
+          },
+          {
+            "expr": "sum(rate(container_network_transmit_bytes_total{id=\"/\"}[5m])) by (instance)",
+            "legendFormat": "TX - {{instance}}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "Bps"
+          }
+        },
+        "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 }
+      }
+    ]
+}

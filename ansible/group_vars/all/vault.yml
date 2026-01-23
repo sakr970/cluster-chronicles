@@ -1,0 +1,44 @@
+jenkins_admin_user: "admin"
+jenkins_admin_password: "123"
+
+# DevOps user password
+devops_user_password: "123"
+
+# Gitea Personal Access Token (PAT)
+# Generate at: https://gitea.kood.tech/user/settings/applications
+# Required scopes: repo (Full control of private repositories)
+gitea_token: "d443f6971acf31e4b114cda5f0fe4c48669dcf91"
+gitea_repo_owner: "mohamedsakr"
+gitea_repo_email: "mohamed.anas.970@gmail.com"
+gitea_repo_name: "automation-alchemy"
+
+# Deployment SSH private key
+deploy_ssh_private_key: |
+  -----BEGIN OPENSSH PRIVATE KEY-----
+  b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+  QyNTUxOQAAACASVZZ7hXc5P43X7h+CbBWSTII8mnapknsSjXfYu0ZeJgAAAJAF4/LBBePy
+  wQAAAAtzc2gtZWQyNTUxOQAAACASVZZ7hXc5P43X7h+CbBWSTII8mnapknsSjXfYu0ZeJg
+  AAAEDAoBuLDQu7xVQpPm4izcLv40C0p+3Nxv0WV0LZrlPq9hJVlnuFdzk/jdfuH4JsFZJM
+  gjyadqmSexKNd9i7Rl4mAAAABmRldm9wcwECAwQFBgc=
+  -----END OPENSSH PRIVATE KEY-----
+
+# Gmail SMTP credentials for Jenkins email notifications
+alert_email: "tipink707@gmail.com"
+smtp_email: "tipink707@gmail.com"
+smtp_password: "cuwo knxt kdkv sxyo"
+
+# # Netdata token for Jenkins monitoring
+# netdata_claim_token: "S4sqFpKTQ3zdW-_rDuNr3bsmwnNDMwzlLG9823tcOY9k91t0YkVKiyMVF8GWOKfUTVJJXde0GkpUXZxQPFxVEF4xWYuXLlTc7PtKPjnhnW2kWKr9Nl7eCBYKWi6Uf3CQ-Jw7mFA"
+# netdata_claim_rooms: "3adcc781-ea1b-466c-9daa-b94a93181a2e"
+# netdata_cloud_url: "https://app.netdata.cloud"
+
+# Grafana admin credentials
+grafana_admin_user: "admin"
+grafana_admin_password: "123"
+
+# Alertmanager SMTP configuration
+smtp_from_email: "{{ smtp_email }}"
+smtp_username: "{{ smtp_email }}"
+devops_email: "{{ alert_email }}"
+critical_alerts_email: "{{ alert_email }}"
+backend_team_email: "{{ alert_email }}"

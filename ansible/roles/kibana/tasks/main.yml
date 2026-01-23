@@ -1,0 +1,97 @@
+- name: Create kibana data directory
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: devops
+    group: devops
+    mode: '0755'
+  loop:
+    - /opt/kibana
+    - /opt/kibana/config
+
+- name: Deploy Kibana config
+  template:
+    src: kibana.yml.j2
+    dest: /opt/kibana/config/kibana.yml
+    owner: devops
+    group: devops
+    mode: '0644'
+  notify: restart kibana
+
+- name: Run Kibana container
+  community.docker.docker_container:
+    name: kibana
+    image: docker.elastic.co/kibana/kibana:8.11.3
+    state: started
+    restart_policy: unless-stopped
+    stop_timeout: 120
+    recreate: true
+    ports:
+      - "5601:5601"
+    env:
+      ELASTICSEARCH_HOSTS: "http://elasticsearch-node-1:9200"
+      SERVER_NAME: "{{ ansible_hostname }}"
+      XPACK_SECURITY_ENABLED: "false"
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    volumes:
+      - /opt/kibana/config/kibana.yml:/usr/share/kibana/config/kibana.yml:ro
+    networks:
+      - name: es-network
+      - name: monitoring_network
+
+- name: Wait for Kibana to be up
+  uri:
+    url: "http://localhost:5601/api/status"
+    method: GET
+    status_code: 200
+  register: kibana_health
+  retries: 15
+  delay: 10
+  until: kibana_health.status == 200
+
+- name: Create index pattern
+  uri:
+    url: "http://localhost:5601/api/saved_objects/index-pattern"
+    method: POST
+    body_format: json
+    headers:
+      kbn-xsrf: "true"
+      Content-Type: "application/json"
+    body:
+        attributes:
+          title: "logs-*"
+          timeFieldName: "@timestamp"
+    status_code: [200, 409]
+
+- name: Copy dashboard files to Kibana server
+  copy:
+    src: "{{ item }}"
+    dest: "/tmp/{{ item }}"
+    owner: devops
+    group: devops
+    mode: '0644'
+  loop:
+    - system-logs-dashboard.ndjson
+    - application-logs-dashboard.ndjson
+    - docker-logs-dashboard.ndjson
+
+- name: Import Kibana dashboards
+  shell: |
+    curl -X POST "http://localhost:5601/api/saved_objects/_import?overwrite=true" \
+      -H "kbn-xsrf: true" \
+      --form file=@/tmp/{{ item }}
+  loop:
+    - system-logs-dashboard.ndjson
+    - application-logs-dashboard.ndjson
+    - docker-logs-dashboard.ndjson
+  register: dashboard_import
+  failed_when: false
+
+- name: Clean up dashboard files
+  file:
+    path: "/tmp/{{ item }}"
+    state: absent
+  loop:
+    - system-logs-dashboard.ndjson
+    - application-logs-dashboard.ndjson
+    - docker-logs-dashboard.ndjson

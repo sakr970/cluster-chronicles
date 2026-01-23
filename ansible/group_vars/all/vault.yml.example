@@ -1,0 +1,46 @@
+# Example vault file. Copy to ansible/vault.yml and encrypt with:
+#   ansible-vault encrypt ansible/vault.yml
+# Then run playbooks with --ask-vault-pass or --vault-password-file
+
+jenkins_admin_user: "admin"
+jenkins_admin_password: "admin123"
+
+# DevOps user password
+devops_user_password: "123"
+
+# Gitea Personal Access Token (PAT)
+# Generate at: https://gitea.kood.tech/settings/tokens
+# Required scopes: repo (Full control of private repositories)
+gitea_token: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+gitea_repo_owner: "mohamedsakr"
+gitea_repo_email: "YOUR_EMAIL@WHATEVER.COM"
+gitea_repo_name: "sherlock-logs"
+
+# Deployment SSH private key
+deploy_ssh_private_key: |
+  -----BEGIN OPENSSH PRIVATE KEY-----
+  YOUR_PRIVATE_KEY_CONTENT_HERE
+  -----END OPENSSH PRIVATE KEY-----
+
+# Gmail SMTP credentials for Jenkins email notifications
+# Make sure you have 2-Step Verification at: https://myaccount.google.com/security
+# Setup new apppasswords at: https://myaccount.google.com/apppasswords
+smtp_email: "YOUR_EMAIL@WHATEVER.COM"
+alert_email: "YOUR_EMAIL@WHATEVER.COM"
+smtp_password: "APPPASSWORD"
+
+# Alertmanager SMTP configuration
+smtp_from_email: "{{ smtp_email }}"
+smtp_username: "{{ smtp_email }}"
+devops_email: "{{ alert_email }}"
+critical_alerts_email: "{{ alert_email }}"
+backend_team_email: "{{ alert_email }}"
+
+# Netdata token for Jenkins monitoring
+# Create account at https://app.netdata.cloud
+# Create Space: "Automation Alchemy"
+# Create Room: "All nodes"
+# Get claim token and room ID
+netdata_claim_token: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+netdata_claim_rooms: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+netdata_cloud_url: "https://app.netdata.cloud"

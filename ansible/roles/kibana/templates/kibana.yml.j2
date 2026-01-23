@@ -1,0 +1,10 @@
+# Kibana Configuration
+
+server.host: "0.0.0.0"
+server.port: 5601
+server.name: "{{ ansible_hostname }}"
+
+elasticsearch.hosts: ["http://elasticsearch-node-1:9200", "http://elasticsearch-node-2:9200", "http://elasticsearch-node-3:9200"]
+
+xpack.security.enabled: false
+xpack.encryptedSavedObjects.encryptionKey: "{{ kibana_encryption_key | default('a'.ljust(32, 'a')) }}"

@@ -1,0 +1,23 @@
+cluster.name: sherlock-logs-cluster
+node.name: {{ ansible_hostname }}
+
+# Paths
+path.data: /usr/share/elasticsearch/data
+path.logs: /usr/share/elasticsearch/logs
+
+# Network
+network.host: 0.0.0.0
+http.port: 9200
+
+# Discovery
+discovery.type: single-node
+
+# Index settings
+indices.query.bool.max_clause_count: 10000
+
+# Lifecycle management
+# Note: `xpack.ilm.enabled` removed because this Elasticsearch distribution
+# does not accept that setting here. Enable ILM through the appropriate
+# licensed features or leave default behavior.
+
+action.auto_create_index: true

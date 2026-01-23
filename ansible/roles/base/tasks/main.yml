@@ -1,0 +1,80 @@
+- name: Install common packages
+  apt:
+    name:
+      - sudo
+      - vim
+      - curl
+      - git
+      - python3
+      - python3-apt
+      - stress-ng
+    state: present
+
+- name: upgrade all packages to latest version
+  apt:
+    upgrade: dist
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: define vm hosts file
+  copy:
+    dest: /etc/hosts
+    content: |
+      192.168.56.121 app
+      192.168.56.122 web1
+      192.168.56.123 web2
+      192.168.56.124 loadbalancer
+      192.168.56.125 ci
+      192.168.56.126 monitoring
+
+- name: Ensure devops user exists with password
+  user:
+    name: devops
+    groups: sudo
+    shell: /bin/bash
+    create_home: yes
+    password: "{{ devops_user_password | password_hash('sha512') }}"
+    state: present
+
+- name: Ensure devops .ssh directory exists
+  file:
+    path: /home/devops/.ssh
+    state: directory
+    owner: devops
+    group: devops
+    mode: '0700'
+
+- name: check for devops public key
+  stat:
+    path: "{{ playbook_dir }}/roles/base/files/id_ed25519.pub"
+  register: devops_pubkey
+  delegate_to: localhost
+  run_once: true
+  become: false
+
+- name: Copy authorized key for devops user (if provided)
+  copy:
+    src: files/id_ed25519.pub
+    dest: /home/devops/.ssh/authorized_keys
+    owner: devops
+    group: devops
+    mode: '0600'
+  when: devops_pubkey.stat.exists | default(false)
+
+- name: Deploy SSH private key to ci VM for deployments
+  copy:
+    dest: /home/devops/.ssh/id_ed25519
+    owner: devops
+    group: devops
+    mode: '0600'
+    content: "{{ deploy_ssh_private_key }}"
+  when: 
+    - deploy_ssh_private_key is defined
+    - inventory_hostname in groups['ci']
+  no_log: true
+
+- name: Allow sudo for devops with password
+  copy:
+    dest: /etc/sudoers.d/devops
+    content: "devops ALL=(ALL:ALL) ALL\n"
+    mode: '0440'  

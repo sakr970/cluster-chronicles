@@ -1,0 +1,114 @@
+- name: Remove conflicting containerd packages if present (safe first)
+  become: yes
+  apt:
+    name:
+      - containerd
+      - containerd.io
+    state: absent
+    purge: yes
+    autoremove: yes
+  ignore_errors: yes
+
+- name: Install prerequisites for Docker
+  apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - gnupg
+      - lsb-release
+    state: present
+    update_cache: yes
+
+- name: Add Docker GPG apt key
+  apt_key:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    state: present
+
+- name: Add Docker repository
+  apt_repository:
+    repo: deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_lsb.codename }} stable
+    state: present
+
+- name: Install Docker engine (docker-ce)
+  apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+    state: present
+    update_cache: yes
+
+- name: Ensure docker.socket is enabled and started (socket activation)
+  become: yes
+  systemd:
+    name: docker.socket
+    state: started
+    enabled: yes
+
+- name: Wait for docker socket to appear
+  become: yes
+  wait_for:
+    path: /run/docker.sock
+    state: present
+    timeout: 30
+
+- name: Ensure docker.service is started and enabled
+  become: yes
+  systemd:
+    name: docker
+    state: started
+    enabled: yes
+
+- name: Configure Docker daemon to allow insecure registry
+  become: yes
+  copy:
+    content: |
+      {
+        "insecure-registries": ["192.168.56.125:5000"]
+      }
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: '0644'
+  register: docker_daemon_config
+  notify: restart docker
+
+- name: Add devops user to docker group
+  user:
+    name: devops
+    groups: docker
+    append: yes
+
+- name: Ensure Python pip3 and Docker Python SDK are installed
+  become: yes
+  apt:
+    name:
+      - python3-pip
+    state: present
+    update_cache: yes
+
+- name: Install Python Docker SDK via pip3
+  become: yes
+  pip:
+    name: docker
+    state: present
+    executable: /usr/bin/pip3
+
+- name: Verify docker is healthy with docker info
+  become: yes
+  command: docker info
+  register: docker_info
+  changed_when: false
+  failed_when: docker_info.rc != 0
+
+- name: Check for cgroup v2 and warn (non-fatal)
+  become: yes
+  shell: |
+    if [ -f /sys/fs/cgroup/cgroup.controllers ]; then echo cgroupv2; else echo cgroupv1; fi
+  register: cgroup_mode
+  changed_when: false
+
+- name: Show note if cgroup v2 detected (informational)
+  debug:
+    msg: "Host uses cgroup v2. If Docker fails to start due to cgroup issues, consider using an up-to-date Docker package or disabling unified cgroup (not recommended for prod). Detected: {{ cgroup_mode.stdout }}"
+  when: cgroup_mode.stdout == 'cgroupv2'

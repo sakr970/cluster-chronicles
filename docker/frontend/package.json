@@ -1,0 +1,29 @@
+{
+  "name": "diagnostic_frontend",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "jest",
+    "test:unit": "jest --testPathPattern=unit",
+    "test:integration": "jest --testPathPattern=integration",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "security": "npm audit --audit-level=moderate"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "node-fetch": "^2.6.7",
+    "axios": "^1.12.2"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^6.3.3",
+    "eslint": "^8.56.0",
+    "eslint-config-standard": "^17.1.0",
+    "eslint-plugin-import": "^2.29.1",
+    "eslint-plugin-n": "^16.6.2",
+    "eslint-plugin-promise": "^6.1.1",
+    "nock": "^13.5.0"
+  }
+}

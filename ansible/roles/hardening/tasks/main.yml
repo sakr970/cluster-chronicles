@@ -1,0 +1,122 @@
+- name: Install ufw
+  apt:
+    name: ufw
+    state: present
+    update_cache: yes
+
+- name: Allow SSH
+  ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Allow HTTP (load balancer)
+  ufw:
+    rule: allow
+    port: "80"
+    proto: tcp
+
+- name: Allow Node Exporter (9100) from monitoring network
+  ufw:
+    rule: allow
+    port: "9100"
+    proto: tcp
+    from_ip: 192.168.56.0/24
+
+- name: Allow cAdvisor (8088) from monitoring network
+  ufw:
+    rule: allow
+    port: "8088"
+    proto: tcp
+    from_ip: 192.168.56.0/24
+
+- name: Allow Prometheus (9090) on monitoring VM
+  ufw:
+    rule: allow
+    port: "9090"
+    proto: tcp
+  when: "'monitoring' in group_names"
+
+- name: Allow Alertmanager (9093) on monitoring VM
+  ufw:
+    rule: allow
+    port: "9093"
+    proto: tcp
+  when: "'monitoring' in group_names"
+
+- name: Allow Grafana (3000) on monitoring VM
+  ufw:
+    rule: allow
+    port: "3000"
+    proto: tcp
+  when: "'monitoring' in group_names"
+
+- name: Allow Elasticsearch (9200) on monitoring VM
+  ufw:
+    rule: allow
+    port: "9200"
+    proto: tcp
+  when: "'monitoring' in group_names"
+
+- name: Allow Kibana (5601) on monitoring VM
+  ufw:
+    rule: allow
+    port: "5601"
+    proto: tcp
+  when: "'monitoring' in group_names"
+
+- name: Allow Logstash Beats input (5044) on monitoring VM
+  ufw:
+    rule: allow
+    port: "5044"
+    proto: tcp
+    from_ip: 192.168.56.0/24
+  when: "'monitoring' in group_names"
+
+- name: Allow Jenkins (8080) on CI VM
+  ufw:
+    rule: allow
+    port: "8080"
+    proto: tcp
+  when: "'ci' in group_names"
+
+- name: Allow Docker Registry (5000) on CI VM
+  ufw:
+    rule: allow
+    port: "5000"
+    proto: tcp
+    from_ip: 192.168.56.0/24
+  when: "'ci' in group_names"
+
+- name: Allow Backend API (5000) on app VM
+  ufw:
+    rule: allow
+    port: "5000"
+    proto: tcp
+    from_ip: 192.168.56.0/24
+  when: "'app' in group_names"
+
+- name: Allow Frontend (3001) on web VMs
+  ufw:
+    rule: allow
+    port: "3001"
+    proto: tcp
+    from_ip: 192.168.56.0/24
+  when: "'web' in group_names"
+
+- name: Enable UFW
+  ufw:
+    state: enabled
+
+- name: Configure SSH security settings
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    validate: 'sshd -t -f %s'
+  loop:
+    - { regexp: '^#?PermitRootLogin', line: 'PermitRootLogin no' }
+    - { regexp: '^#?PasswordAuthentication', line: 'PasswordAuthentication no' }
+    - { regexp: '^#?PubkeyAuthentication', line: 'PubkeyAuthentication yes' }
+  become: yes
+  notify: restart sshd

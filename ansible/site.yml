@@ -1,0 +1,63 @@
+- name: Base configuration for all hosts
+  hosts: all
+  become: yes
+  vars_files:
+    - group_vars/all/vault.yml
+  roles:
+    - base
+    - docker
+    - hardening
+
+- name: Deploy backend on app server
+  hosts: app
+  become: yes
+  roles:
+    - app
+
+- name: Deploy frontend on web server
+  hosts: web
+  become: yes
+  roles:
+    - frontend
+
+- name: Configure load balancer
+  hosts: loadbalancer
+  become: yes
+  roles:
+    - loadbalancer
+
+- name: CI host tasks
+  hosts: ci
+  become: yes
+  vars_files:
+    - group_vars/all/vault.yml
+  roles:
+    - ci
+
+- name: Setup monitoring and logging server
+  hosts: monitoring
+  become: yes
+  vars_files:
+    - group_vars/all/vault.yml
+  roles:
+    - prometheus
+    - alertmanager
+    - grafana
+    - elasticsearch
+    - elasticsearch_exporter
+    - logstash
+    - kibana
+
+- name: Deploy metrics exporters on all hosts
+  hosts: all
+  become: yes
+  roles:
+    - node_exporter
+    - role: cadvisor
+      when: "'app' in group_names or 'web' in group_names or 'ci' in group_names"
+
+- name: Deploy log collection agents
+  hosts: all
+  become: yes
+  roles:
+    - filebeat

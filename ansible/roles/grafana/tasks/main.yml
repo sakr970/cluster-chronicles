@@ -1,0 +1,69 @@
+- name: Create grafana directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: devops
+    group: devops
+    mode: '0755'
+  loop:
+    - /opt/grafana
+    - /opt/grafana/provisioning
+    - /opt/grafana/provisioning/datasources
+    - /opt/grafana/provisioning/dashboards
+    - /opt/grafana/dashboards
+
+- name: Deploy grafana datasource config
+  template:
+    src: datasource.yml.j2
+    dest: /opt/grafana/provisioning/datasources/datasource.yml
+    owner: devops
+    group: devops
+    mode: '0644'
+  notify: restart grafana    
+
+- name: Deploy dashboard provider configuration
+  template:
+    src: dashboard-provider.yml.j2
+    dest: /opt/grafana/provisioning/dashboards/default.yml
+    owner: devops
+    group: devops
+    mode: '0644'
+
+- name: Copy dashboard JSON files
+  copy:
+    src: "dashboard/{{ item }}"
+    dest: "/opt/grafana/dashboards/{{ item }}"
+    owner: devops
+    group: devops
+    mode: '0644'
+  loop:
+    - vm-performance.json
+    - docker-containers.json
+    - application-performance.json
+
+- name: Run Grafana container
+  community.docker.docker_container:
+    name: grafana
+    image: grafana/grafana:10.2.3
+    state: started
+    restart_policy: unless-stopped
+    network_mode: host
+    env:
+      GF_SECURITY_ADMIN_USER: "{{ grafana_admin_user }}"
+      GF_SECURITY_ADMIN_PASSWORD: "{{ grafana_admin_password }}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "http://{{ ansible_host }}:3000"
+      GF_INSTALL_PLUGINS: ""
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - /opt/grafana/provisioning:/etc/grafana/provisioning:ro
+      - /opt/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+- name: Wait for Grafana to be up
+  uri:
+    url: "http://{{ ansible_host }}:3000/api/health"
+    status_code: 200
+  register: grafana_health
+  retries: 10
+  delay: 5
+  until: grafana_health.status == 200

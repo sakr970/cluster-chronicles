@@ -1,0 +1,35 @@
+- name: Create Filebeat data directory
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: devops
+    group: devops
+    mode: '0755'
+  loop:
+    - /opt/filebeat
+    - /opt/filebeat/config
+
+- name: Deploy Filebeat config
+  template:
+    src: filebeat.yml.j2
+    dest: /opt/filebeat/config/filebeat.yml
+    owner: devops
+    group: devops
+    mode: '0644'
+  notify: restart filebeat
+
+- name: Run Filebeat container
+  community.docker.docker_container:
+    name: filebeat
+    image: docker.elastic.co/beats/filebeat:8.11.3
+    state: started
+    restart_policy: unless-stopped
+    user: root
+    volumes:
+      - /opt/filebeat/config/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat-data:/usr/share/filebeat/data
+    network_mode: host
+    command: filebeat -e -strict.perms=false

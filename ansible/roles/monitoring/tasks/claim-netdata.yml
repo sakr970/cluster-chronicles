@@ -1,0 +1,63 @@
+- name: Ensure Netdata service is running before claiming
+  systemd:
+    name: netdata
+    state: started
+  become: true
+
+- name: Wait for Netdata to fully start
+  wait_for:
+    path: /run/netdata/netdata.pipe
+    timeout: 60
+  become: true
+
+- name: Check if netdata is already claimed
+  stat:
+    path: /var/lib/netdata/cloud.d/claimed_id
+  register: netdata_claimed
+
+- name: Find netdata-claim.sh location
+  shell: |
+    if [ -f /usr/sbin/netdata-claim.sh ]; then
+      echo "/usr/sbin/netdata-claim.sh"
+    elif [ -f /usr/libexec/netdata/netdata-claim.sh ]; then
+      echo "/usr/libexec/netdata/netdata-claim.sh"
+    elif command -v netdata-claim.sh >/dev/null 2>&1; then
+      command -v netdata-claim.sh
+    else
+      echo "not_found"
+    fi
+  register: claim_script_path
+  changed_when: false
+  become: true
+  when: not netdata_claimed.stat.exists
+
+- name: Claim Netdata node to Netdata Cloud
+  shell: |
+    {{ claim_script_path.stdout }} \
+      -token={{ netdata_claim_token }} \
+      -rooms={{ netdata_claim_rooms }} \
+      -url={{ netdata_cloud_url }}
+  when: 
+    - not netdata_claimed.stat.exists
+    - claim_script_path.stdout != "not_found"
+  become: true
+  register: claim_result
+  failed_when:
+    - claim_result.rc != 0
+    - "'already claimed' not in claim_result.stderr"
+
+- name: Display claim result
+  debug:
+    msg: "Netdata claimed successfully to {{ netdata_cloud_url }}"
+  when: 
+    - claim_result is defined
+    - claim_result.changed
+
+- name: Restart Netdata to apply claim
+  systemd:
+    name: netdata
+    state: restarted
+  become: true
+  when: 
+    - claim_result is defined
+    - claim_result.changed
