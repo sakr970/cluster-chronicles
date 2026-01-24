@@ -49,6 +49,6 @@ filter {
 output {
   elasticsearch {
     hosts => ["http://elasticsearch-node-1:9200", "http://elasticsearch-node-2:9200", "http://elasticsearch-node-3:9200"]
-    index => "sherlock-%{[log_source]}-%{+YYYY.MM.dd}"
+    index => "cluster-%{[log_source]}-%{+YYYY.MM.dd}"
   }
 }

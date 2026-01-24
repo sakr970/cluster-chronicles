@@ -43,7 +43,7 @@
       - "9200:9200"
       - "9300:9300"
     env:
-      cluster.name: "sherlock-logs-cluster"
+      cluster.name: "cluster-chronicles-cluster"
       node.name: "es-node-1"
       node.roles: "master,data"
       discovery.seed_hosts: "elasticsearch-node-2,elasticsearch-node-3"
@@ -67,7 +67,7 @@
       - "9201:9200"
       - "9301:9300"
     env:
-      cluster.name: "sherlock-logs-cluster"
+      cluster.name: "cluster-chronicles-cluster"
       node.name: "es-node-2"
       node.roles: "master,data"
       discovery.seed_hosts: "elasticsearch-node-1,elasticsearch-node-3"
@@ -91,7 +91,7 @@
       - "9202:9200"
       - "9302:9300"
     env:
-      cluster.name: "sherlock-logs-cluster"
+      cluster.name: "cluster-chronicles-cluster"
       node.name: "es-node-3"
       node.roles: "master,data"
       discovery.seed_hosts: "elasticsearch-node-1,elasticsearch-node-2"

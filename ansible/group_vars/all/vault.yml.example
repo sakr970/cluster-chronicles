@@ -14,7 +14,7 @@ devops_user_password: "123"
 gitea_token: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 gitea_repo_owner: "mohamedsakr"
 gitea_repo_email: "YOUR_EMAIL@WHATEVER.COM"
-gitea_repo_name: "sherlock-logs"
+gitea_repo_name: "cluster-chronicles"
 
 # Deployment SSH private key
 deploy_ssh_private_key: |

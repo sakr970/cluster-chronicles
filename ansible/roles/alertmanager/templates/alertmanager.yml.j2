@@ -74,7 +74,7 @@ receivers:
       - to: '{{ devops_email }}'
         send_resolved: true
         headers:
-          Subject: '[Sherlock Logs] {% raw %}{{ .GroupLabels.alertname }} - {{ .GroupLabels.instance }}{% endraw %}'
+          Subject: '[Cluster Chronicles] {% raw %}{{ .GroupLabels.alertname }} - {{ .GroupLabels.instance }}{% endraw %}'
         html: |
           {% raw %}<h2>Alert: {{ .GroupLabels.alertname }}</h2>
           <p><strong>Severity:</strong> {{ .CommonLabels.severity }}</p>

@@ -96,7 +96,7 @@
 #   debug:
 #     msg:
 #       - "Gitea integration configured for Jenkins"
-#       - "Repository: https://gitea.kood.tech/{{ gitea_repo_owner | default('sakr970') }}/{{ gitea_repo_name | default('sherlock-logs') }}"
+#       - "Repository: https://gitea.kood.tech/{{ gitea_repo_owner | default('sakr970') }}/{{ gitea_repo_name | default('cluster-chronicles') }}"
 #       - "Next steps:"
 #       - "  1) Go to Gitea repo Settings → Webhooks"
 #       - "  2) Add webhook: http://<your-public-ip>:8080/gitea-webhook/"

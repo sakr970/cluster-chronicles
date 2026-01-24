@@ -1,5 +1,5 @@
 jenkins:
-  systemMessage: "Jenkins configured by Ansible JCasC - CI/CD for sherlock-logs"
+  systemMessage: "Jenkins configured by Ansible JCasC - CI/CD for cluster-chronicles"
   
   # Security realm (authentication)
   securityRealm:
@@ -70,8 +70,8 @@ credentials:
 # Create pipeline jobs
 jobs:
   - script: >
-      pipelineJob('sherlock-logs-pipeline') {
-        description('CI/CD pipeline for sherlock-logs project - auto-created by JCasC')
+      pipelineJob('cluster-chronicles-pipeline') {
+        description('CI/CD pipeline for cluster-chronicles project - auto-created by JCasC')
         
         triggers {
           scm('H/2 * * * *')  // Poll SCM every 2 minutes
@@ -82,7 +82,7 @@ jobs:
             scm {
               git {
                 remote {
-                  url('https://gitea.kood.tech/mohamedsakr/sherlock-logs.git')
+                  url('https://gitea.kood.tech/mohamedsakr/cluster-chronicles.git')
                   credentials('gitea-token')
                 }
                 branch('*/main')

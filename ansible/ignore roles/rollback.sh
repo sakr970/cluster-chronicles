@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Simple rollback script for sherlock-logs
+# Simple rollback script for cluster-chronicles
 # Usage: ./scripts/rollback.sh <version>
 # Example: ./scripts/rollback.sh abc1234
 

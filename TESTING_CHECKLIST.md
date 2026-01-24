@@ -220,15 +220,15 @@ Use the time picker (top right) to set the time range. Click fields on the left 
 # Run from host machine
 
 # Check what fields are available in the logs
-curl -s "http://192.168.56.126:9200/sherlock-*/_mapping" | jq '.[] | .mappings.properties | keys' | head -20
+curl -s "http://192.168.56.126:9200/cluster-*/_mapping" | jq '.[] | .mappings.properties | keys' | head -20
 # Result: ["@timestamp", "@version", "event", "host", "log", "log_source", "message", "stream", "tags"]
 
 # Count total logs
-curl -s "http://192.168.56.126:9200/sherlock-*/_count" | jq '.count'
+curl -s "http://192.168.56.126:9200/cluster-*/_count" | jq '.count'
 # Result: 12345
 
 # Get recent logs to see actual structure
-curl -s "http://192.168.56.126:9200/sherlock-*/_search?size=5&sort=@timestamp:desc" | jq '.hits.hits[]._source | {timestamp: .["@timestamp"], message, tags, log_source}'
+curl -s "http://192.168.56.126:9200/cluster-*/_search?size=5&sort=@timestamp:desc" | jq '.hits.hits[]._source | {timestamp: .["@timestamp"], message, tags, log_source}'
 # Result:
 # {
 #   "timestamp": "2026-01-22T10:45:23.456Z",
@@ -238,15 +238,15 @@ curl -s "http://192.168.56.126:9200/sherlock-*/_search?size=5&sort=@timestamp:de
 # }
 
 # Search for error patterns in message field
-curl -s "http://192.168.56.126:9200/sherlock-*/_search" -H "Content-Type: application/json" -d '{"query":{"match":{"message":"error"}},"size":5}' | jq '.hits.total.value'
+curl -s "http://192.168.56.126:9200/cluster-*/_search" -H "Content-Type: application/json" -d '{"query":{"match":{"message":"error"}},"size":5}' | jq '.hits.total.value'
 # Result: 1234
 
 # Search for failed operations
-curl -s "http://192.168.56.126:9200/sherlock-*/_search" -H "Content-Type: application/json" -d '{"query":{"match":{"message":"failed"}},"size":5}' | jq '.hits.hits[]._source.message' | head -10
+curl -s "http://192.168.56.126:9200/cluster-*/_search" -H "Content-Type: application/json" -d '{"query":{"match":{"message":"failed"}},"size":5}' | jq '.hits.hits[]._source.message' | head -10
 # Result: log
 
 # Filter by tags (if error tags exist)
-curl -s "http://192.168.56.126:9200/sherlock-*/_search" -H "Content-Type: application/json" -d '{"query":{"match":{"tags":"error"}},"size":5}' | jq '.hits.total.value'
+curl -s "http://192.168.56.126:9200/cluster-*/_search" -H "Content-Type: application/json" -d '{"query":{"match":{"tags":"error"}},"size":5}' | jq '.hits.total.value'
 # Result: 1234
 ```
 
@@ -324,10 +324,10 @@ docker exec prometheus du -sh /prometheus
 # Result: 2.3G	/prometheus
 
 # Check Elasticsearch indices and sizes
-curl "http://localhost:9200/_cat/indices/sherlock-*?v&h=index,docs.count,store.size,creation.date.string&s=creation.date"
+curl "http://localhost:9200/_cat/indices/cluster-*?v&h=index,docs.count,store.size,creation.date.string&s=creation.date"
 #Result:
 # index                        docs.count store.size creation.date.string
-# sherlock-docker-2026.01.20        45123      89.2mb 2026-01-20T00:00:00.000Z
+# cluster-docker-2026.01.20        45123      89.2mb 2026-01-20T00:00:00.000Z
 
 # Check if ILM policy exists (exit SSH, run from host)
 exit
@@ -428,16 +428,16 @@ exit
 
 # Verify logs are flowing and searchable (run from host)
 # Count recent logs from last hour
-curl -s "http://192.168.56.126:9200/sherlock-*/_search" -H "Content-Type: application/json" -d '{"query":{"range":{"@timestamp":{"gte":"now-1h"}}},"size":0}' | jq '.hits.total.value'
+curl -s "http://192.168.56.126:9200/cluster-*/_search" -H "Content-Type: application/json" -d '{"query":{"range":{"@timestamp":{"gte":"now-1h"}}},"size":0}' | jq '.hits.total.value'
 # Result: Should return 100+ logs if pipeline is working
 
 # Search for actual error patterns in existing logs
-curl -s "http://192.168.56.126:9200/sherlock-*/_search" -H "Content-Type: application/json" \
+curl -s "http://192.168.56.126:9200/cluster-*/_search" -H "Content-Type: application/json" \
   -d '{"query":{"match":{"message":"error"}},"size":5,"sort":[{"@timestamp":"desc"}]}' | jq '.hits.hits[]._source.message' | head -5
 # Result: Shows recent error messages from actual system logs
 
 # Check for failed SSH login attempts (common security event)
-curl -s "http://192.168.56.126:9200/sherlock-*/_search" -H "Content-Type: application/json" \
+curl -s "http://192.168.56.126:9200/cluster-*/_search" -H "Content-Type: application/json" \
   -d '{"query":{"match":{"message":"Failed password"}},"size":3}' | jq '.hits.hits[]._source | {message, "@timestamp"}'
 # Result: Shows actual failed login attempts if any exist
 ```
