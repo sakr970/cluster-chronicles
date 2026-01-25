@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+  namespace: monitoring
+data:
+  alert.yml: |
+    groups:
+      - name: node_alerts
+        interval: 30s
+        rules:
+
+        - alert: NodeHighCPU
+          expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+          for: 5m
+          labels:
+            severity: warning
+            team: devops
+          annotations:
+            summary: "High CPU usage on {{ $labels.instance }}"
+            description: "CPU usage is above 80% for more than 5 minutes."
+
+        - alert: NodeLowDisk
+          expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 20
+          for: 2m
+          labels:
+            severity: critical
+            team: devops
+          annotations:
+            summary: "Low disk space on {{ $labels.instance }}"
+            description: "Disk space is below 20% for more than 2 minutes."
+
+        - alert: NodeHighMemory
+          expr: 100 * (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 90
+          for: 5m
+          labels:
+            severity: warning
+            team: devops
+          annotations:
+            summary: "High memory usage on {{ $labels.instance }}"
+            description: "Memory usage is above 90% for more than 5 minutes."
+
+      - name: pod_alerts
+        interval: 30s
+        rules:
+
+        - alert: PodRestarting
+          expr: rate(kube_pod_container_status_restarts_total[10m]) > 0.2
+          for: 5m
+          labels:
+            severity: critical
+            team: devops
+          annotations:
+            summary: "Pod {{ $labels.pod }} is restarting frequently"
+            description: "Pod has restarted {{ $value }} times in 15 minutes"
+
+        - alert: PodPending
+          expr: kube_pod_status_phase{phase="Pending"} == 1
+          for: 5m
+          labels:
+            severity: warning
+            team: devops
+          annotations:
+            summary: "Pod {{ $labels.pod }} stuck in Pending state"
+            description: "Pod has been pending for more than 5 minutes"
+
+        - alert: PodHighMemory
+          expr: container_memory_working_set_bytes / container_spec_memory_limit_bytes > 0.8
+          for: 5m
+          labels:
+            severity: warning
+            team: devops
+          annotations:
+            summary: "Pod {{ $labels.pod }} is using high memory"
+            description: "Pod memory usage is above 80% for more than 5 minutes"
+            
+      - name: cluster-alerts
+        interval: 30s
+        rules:
+        - alert: KubernetesAPIDown
+          expr: up{job="kubernetes-apiservers"} == 0
+          for: 1m
+          labels:
+            severity: critical
+            team: devops
+          annotations:
+            summary: "Kubernetes API server is down"
+            description: "Cannot reach Kubernetes API server"
