@@ -2,6 +2,9 @@ pipeline {
     agent any
     
     environment {
+        // Docker binary path in Jenkins container
+        DOCKER = '/var/jenkins_home/docker'
+        
         // Registry configuration
         REGISTRY_URL = '192.168.56.125:5000'
         BACKEND_IMAGE = "${REGISTRY_URL}/diagnostic_backend"
@@ -53,14 +56,14 @@ pipeline {
                 script {
                     // Build backend image
                     sh """
-                        docker build -t ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} \
+                        ${DOCKER} build -t ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} \
                                      -t ${BACKEND_IMAGE}:latest \
                                      ./docker/backend/
                     """
                     
                     // Build frontend image
                     sh """
-                        docker build -t ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT} \
+                        ${DOCKER} build -t ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT} \
                                      -t ${FRONTEND_IMAGE}:latest \
                                      ./docker/frontend/
                     """
@@ -192,10 +195,10 @@ pipeline {
                 script {
                     // Push both tags (commit SHA and latest)
                     sh """
-                        docker push ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT}
-                        docker push ${BACKEND_IMAGE}:latest
-                        docker push ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT}
-                        docker push ${FRONTEND_IMAGE}:latest
+                        ${DOCKER} push ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT}
+                        ${DOCKER} push ${BACKEND_IMAGE}:latest
+                        ${DOCKER} push ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT}
+                        ${DOCKER} push ${FRONTEND_IMAGE}:latest
                     """
                 }
                 echo 'Images pushed to registry'
