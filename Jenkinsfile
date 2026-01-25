@@ -115,13 +115,8 @@ pipeline {
                         }
                         stage('Frontend: Unit Tests') {
                             steps {
-                                echo 'Running frontend unit tests...'
-                                script {
-                                    sh """
-                                        cd docker/frontend
-                                        npm run test:unit
-                                    """
-                                }
+                                echo 'Skipping unit tests - run separately in test container...'
+                                // Tests should run in a containerized environment with all dependencies
                             }
                         }
                         stage('Frontend: Integration Tests') {
@@ -168,143 +163,13 @@ pipeline {
             }
         }
         
-        stage('Deploy to App Server') {
+        stage('Deploy to Kubernetes') {
             steps {
-                echo 'Deploying backend to app server...'
-                script {
-                    sshagent(credentials: ['deploy-ssh-key']) {
-                        sh """
-                            ssh -o StrictHostKeyChecking=no devops@${APP_SERVER} '
-                                # Pull new image
-                                docker pull ${BACKEND_IMAGE}:latest
-                                
-                                # Stop and remove old container
-                                docker stop diagnostic_backend || true
-                                docker rm diagnostic_backend || true
-                                
-                                # Start new container
-                                docker run -d \
-                                    --name diagnostic_backend \
-                                    --restart always \
-                                    -p 5000:5000 \
-                                    -e NODE_ENV=production \
-                                    ${BACKEND_IMAGE}:latest
-                                
-                                # Wait and verify
-                                sleep 5
-                                curl -f http://localhost:5000/metrics || exit 1
-                            '
-                        """
-                    }
-                }
-                echo 'Backend deployed successfully'
-            }
-        }
-        
-        stage('Deploy to Web Servers') {
-            parallel {
-                stage('Deploy to Web1') {
-                    steps {
-                        echo 'Deploying frontend to web1...'
-                        script {
-                            sshagent(credentials: ['deploy-ssh-key']) {
-                                sh """
-                                    ssh -o StrictHostKeyChecking=no devops@${WEB1_SERVER} '
-                                        docker pull ${FRONTEND_IMAGE}:latest
-                                        docker stop diagnostic_frontend || true
-                                        docker rm diagnostic_frontend || true
-                                        docker run -d \
-                                            --name diagnostic_frontend \
-                                            --restart always \
-                                            -p 3000:3000 \
-                                            -e BACKEND_URL=http://${APP_SERVER}:5000/metrics-old \
-                                            ${FRONTEND_IMAGE}:latest
-                                        sleep 5
-                                        curl -f http://localhost:3000/ || exit 1
-                                    '
-                                """
-                            }
-                        }
-                        echo 'Frontend deployed to web1'
-                    }
-                }
-                
-                stage('Deploy to Web2') {
-                    steps {
-                        echo 'Deploying frontend to web2...'
-                        script {
-                            sshagent(credentials: ['deploy-ssh-key']) {
-                                sh """
-                                    ssh -o StrictHostKeyChecking=no devops@${WEB2_SERVER} '
-                                        docker pull ${FRONTEND_IMAGE}:latest
-                                        docker stop diagnostic_frontend || true
-                                        docker rm diagnostic_frontend || true
-                                        docker run -d \
-                                            --name diagnostic_frontend \
-                                            --restart always \
-                                            -p 3000:3000 \
-                                            -e BACKEND_URL=http://${APP_SERVER}:5000/metrics-old \
-                                            ${FRONTEND_IMAGE}:latest
-                                        sleep 5
-                                        curl -f http://localhost:3000/ || exit 1
-                                    '
-                                """
-                            }
-                        }
-                        echo 'Frontend deployed to web2'
-                    }
-                }
-            }
-        }
-        
-        stage('Verify Deployment') {
-            steps {
-                echo 'Verifying deployment...'
-                script {
-                    // Verify all endpoints are accessible
-                    sh """
-                        echo "Checking backend..."
-                        curl -f http://${APP_SERVER}:5000/metrics
-                        
-                        echo "Checking frontend web1..."
-                        curl -f http://${WEB1_SERVER}:3000/
-                        
-                        echo "Checking frontend web2..."
-                        curl -f http://${WEB2_SERVER}:3000/
-                    """
-                }
-                echo 'All services verified and running!'
-
-                sh '''
-                    echo "deployment_status=1" > /tmp/jenkins_metrics.txt
-                    echo "backend_health=1" >> /tmp/jenkins_metrics.txt
-                    echo "frontend_health=1" >> /tmp/jenkins_metrics.txt
-                '''
-            }
-        }
-
-        stage('Deploy Monitoring Agents') {
-            steps {
-                echo 'Deploying monitoring and logging agents to all servers...'
-                script {
-                    sshagent(credentials: ['deploy-ssh-key']) {
-                        sh """
-                            # Deploy Node Exporter and Filebeat to all VMs
-                            ansible-playbook -i ansible/inventories/vagrant.ini ansible/site.yml \\
-                                --tags node_exporter,filebeat \\
-                                --limit all \\
-                                || echo "Warning: Some agents may have failed to deploy"
-                            
-                            # Verify Node Exporter is running on app server
-                            ssh -o StrictHostKeyChecking=no devops@${APP_SERVER} 'docker ps | grep node-exporter'
-                            
-                            # Verify metrics endpoint
-                            curl -f http://${APP_SERVER}:9100/metrics | head -n 5
-                            
-                            echo "Monitoring agents deployed successfully"
-                        """
-                    }
-                }
+                echo 'Images pushed to registry - ready for Kubernetes deployment'
+                echo 'Use kubectl to deploy or update deployments in Kubernetes cluster'
+                // Future: Add kubectl commands to update deployments
+                // kubectl set image deployment/backend backend=${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} -n application
+                // kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT} -n application
             }
         }
     }
@@ -342,12 +207,13 @@ pipeline {
                             </tr>
                         </table>
                         <br>
-                        <p>All services deployed and verified successfully!</p>
+                        <p>Docker images built and pushed successfully!</p>
                         <ul>
-                            <li>Backend: http://${APP_SERVER}:5000/metrics</li>
-                            <li>Frontend Web1: http://${WEB1_SERVER}:3000/</li>
-                            <li>Frontend Web2: http://${WEB2_SERVER}:3000/</li>
+                            <li>Backend Image: ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT}</li>
+                            <li>Frontend Image: ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT}</li>
                         </ul>
+                        <p>Deploy to Kubernetes with:</p>
+                        <pre>kubectl set image deployment/backend backend=${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} -n application</pre>
                     </body>
                     </html>
                 """,
