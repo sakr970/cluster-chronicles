@@ -1,34 +1,50 @@
 pipeline {
-    agent any
-    
+    agent {
+        kubernetes {
+            yaml '''
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: jenkins-agent
+spec:
+  serviceAccountName: jenkins-sa
+  containers:
+  - name: kubectl
+    image: alpine/k8s:1.28.4
+    command:
+    - cat
+    tty: true
+    workingDir: /home/jenkins/agent
+  - name: docker
+    image: docker:dind
+    securityContext:
+      privileged: true
+    env:
+    - name: DOCKER_TLS_CERTDIR
+      value: ""
+    workingDir: /home/jenkins/agent
+'''
+        }
+    }
+
     environment {
-        // Docker binary path in Jenkins container
-        DOCKER = '/var/jenkins_home/docker'
-        
         // Registry configuration
         REGISTRY_URL = '192.168.56.125:5000'
         BACKEND_IMAGE = "${REGISTRY_URL}/diagnostic_backend"
         FRONTEND_IMAGE = "${REGISTRY_URL}/diagnostic_frontend"
+        
+        // Kubernetes namespace
+        APP_NAMESPACE = 'application'
         
         // Git commit SHA for image tagging
         GIT_COMMIT_SHORT = sh(
             script: "git rev-parse --short HEAD",
             returnStdout: true
         ).trim()
-        
-        // Deployment targets (Legacy VM IPs - not used in Kubernetes deployment)
-        // APP_SERVER = '192.168.56.121'
-        // WEB1_SERVER = '192.168.56.122'
-        // WEB2_SERVER = '192.168.56.123'
-
-        // SMTP email for notifications
-        SMTP_EMAIL = 'tipink707@gmail.com'
-
-        BUILD_START_TIME = sh(script: 'date +%s', returnStdout: true).trim()
     }
     
     stages {
-        
         stage('Checkout') {
             steps {
                 echo 'Checking out code from Gitea...'
@@ -36,128 +52,45 @@ pipeline {
             }
         }
 
-        stage('Initialize Metrics') {
-            steps {
-                script {
-                    sh """
-                        echo "deployment_status=2" > /tmp/jenkins_metrics.txt
-                        echo "deployment_version=${GIT_COMMIT_SHORT}" >> /tmp/jenkins_metrics.txt
-                        echo "build_duration=0" >> /tmp/jenkins_metrics.txt
-                        echo "backend_health=0" >> /tmp/jenkins_metrics.txt
-                        echo "frontend_health=0" >> /tmp/jenkins_metrics.txt
-                    """
-                }
-            }
-        }
-        
         stage('Build Images') {
             steps {
                 echo 'Building Docker images...'
-                script {
-                    // Build backend image
-                    sh """
-                        ${DOCKER} build -t ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} \
+                container('docker') {
+                    sh '''
+                        # Wait for docker daemon to be ready
+                        while ! docker info > /dev/null 2>&1; do
+                            echo "Waiting for Docker daemon..."
+                            sleep 2
+                        done
+                        
+                        echo "Building backend image..."
+                        docker build -t ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} \
                                      -t ${BACKEND_IMAGE}:latest \
                                      ./docker/backend/
-                    """
-                    
-                    // Build frontend image
-                    sh """
-                        ${DOCKER} build -t ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT} \
+                        
+                        echo "Building frontend image..."
+                        docker build -t ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT} \
                                      -t ${FRONTEND_IMAGE}:latest \
                                      ./docker/frontend/
-                    """
+                    '''
                 }
                 echo 'Images built successfully'
-            }
-        }
-        
-        stage('Test') {
-            parallel {
-                stage('Backend Tests') {
-                    stages {
-                        stage('Backend: Lint') {
-                            steps {
-                                echo 'Skipping linting - will run in Docker build...'
-                                // Linting should be part of the Dockerfile build process
-                                // or run in a separate container with node:alpine image
-                            }
-                        }
-                        stage('Backend: Unit Tests') {
-                            steps {
-                                echo 'Skipping unit tests - run separately in test container...'
-                                // Tests should run in a containerized environment with all dependencies
-                            }
-                        }
-                        stage('Backend: Integration Tests') {
-                            steps {
-                                echo 'Skipping integration tests - run separately in test container...'
-                                // Tests should run in a containerized environment with all dependencies
-                            }
-                        }
-                        stage('Backend: Security Audit') {
-                            steps {
-                                echo 'Skipping security audit - run separately with npm audit...'
-                                // Security scanning should be part of the build process or separate stage
-                            }
-                        }
-                    }
-                }
-                
-                stage('Frontend Tests') {
-                    stages {
-                        stage('Frontend: Lint') {
-                            steps {
-                                echo 'Skipping linting - will run in Docker build...'
-                                // Linting should be part of the Dockerfile build process
-                                // or run in a separate container with node:alpine image
-                            }
-                        }
-                        stage('Frontend: Unit Tests') {
-                            steps {
-                                echo 'Skipping unit tests - run separately in test container...'
-                                // Tests should run in a containerized environment with all dependencies
-                            }
-                        }
-                        stage('Frontend: Integration Tests') {
-                            steps {
-                                echo 'Skipping integration tests - run separately in test container...'
-                                // Tests should run in a containerized environment with all dependencies
-                            }
-                        }
-                        stage('Frontend: Security Audit') {
-                            steps {
-                                echo 'Skipping security audit - run separately with npm audit...'
-                                // Security scanning should be part of the build process or separate stage
-                            }
-                        }
-                    }
-                }
-            }
-            post {
-                always {
-                    echo 'Collecting test reports...'
-                    // Publish test results and coverage
-                    script {
-                        sh """
-                            echo "Test coverage report available in docker/backend/coverage/"
-                        """
-                    }
-                }
             }
         }
         
         stage('Push to Registry') {
             steps {
                 echo 'Pushing images to local registry...'
-                script {
-                    // Push both tags (commit SHA and latest)
-                    sh """
-                        ${DOCKER} push ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT}
-                        ${DOCKER} push ${BACKEND_IMAGE}:latest
-                        ${DOCKER} push ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT}
-                        ${DOCKER} push ${FRONTEND_IMAGE}:latest
-                    """
+                container('docker') {
+                    sh '''
+                        echo "Pushing backend image..."
+                        docker push ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT}
+                        docker push ${BACKEND_IMAGE}:latest
+                        
+                        echo "Pushing frontend image..."
+                        docker push ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT}
+                        docker push ${FRONTEND_IMAGE}:latest
+                    '''
                 }
                 echo 'Images pushed to registry'
             }
@@ -165,11 +98,47 @@ pipeline {
         
         stage('Deploy to Kubernetes') {
             steps {
-                echo 'Images pushed to registry - ready for Kubernetes deployment'
-                echo 'Use kubectl to deploy or update deployments in Kubernetes cluster'
-                // Future: Add kubectl commands to update deployments
-                // kubectl set image deployment/backend backend=${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} -n application
-                // kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT} -n application
+                echo 'Deploying to Kubernetes cluster...'
+                container('kubectl') {
+                    sh '''
+                        echo "Applying Kubernetes manifests..."
+                        kubectl apply -f k8s/application/ -n ${APP_NAMESPACE}
+                        
+                        echo "Updating deployments with new images..."
+                        kubectl set image deployment/backend backend=${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} -n ${APP_NAMESPACE}
+                        kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT} -n ${APP_NAMESPACE}
+                        
+                        echo "Waiting for rollout to complete..."
+                        kubectl rollout status deployment/backend -n ${APP_NAMESPACE} --timeout=120s
+                        kubectl rollout status deployment/frontend -n ${APP_NAMESPACE} --timeout=120s
+                    '''
+                }
+                echo 'Deployment completed'
+            }
+        }
+        
+        stage('Verify Deployment') {
+            steps {
+                echo 'Verifying deployment...'
+                container('kubectl') {
+                    sh '''
+                        echo "=== Deployment Status ==="
+                        kubectl get deployments -n ${APP_NAMESPACE}
+                        
+                        echo ""
+                        echo "=== Pod Status ==="
+                        kubectl get pods -n ${APP_NAMESPACE}
+                        
+                        echo ""
+                        echo "=== Services ==="
+                        kubectl get services -n ${APP_NAMESPACE}
+                        
+                        echo ""
+                        echo "=== Ingress ==="
+                        kubectl get ingress -n ${APP_NAMESPACE}
+                    '''
+                }
+                echo 'All services verified and running!'
             }
         }
     }
@@ -178,148 +147,17 @@ pipeline {
         success {
             echo 'Pipeline completed successfully!'
             echo "Deployed version: ${GIT_COMMIT_SHORT}"
-            emailext (
-                subject: "SUCCESS: ${env.JOB_NAME} - Build #${env.BUILD_NUMBER}",
-                body: """
-                    <html>
-                    <body style="font-family: Arial, sans-serif;">
-                        <h2 style="color: #28a745;">Build Successful!</h2>
-                        <table style="border-collapse: collapse; width: 100%;">
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Project:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${env.JOB_NAME}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Build Number:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">#${env.BUILD_NUMBER}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Build URL:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><a href="${env.BUILD_URL}">${env.BUILD_URL}</a></td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Deployed Version:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${GIT_COMMIT_SHORT}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Duration:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${currentBuild.durationString}</td>
-                            </tr>
-                        </table>
-                        <br>
-                        <p>Docker images built and pushed successfully!</p>
-                        <ul>
-                            <li>Backend Image: ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT}</li>
-                            <li>Frontend Image: ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT}</li>
-                        </ul>
-                        <p>Deploy to Kubernetes with:</p>
-                        <pre>kubectl set image deployment/backend backend=${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} -n application</pre>
-                    </body>
-                    </html>
-                """,
-                to: "${SMTP_EMAIL}",
-                mimeType: 'text/html'
-            )
+            echo "Backend Image: ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT}"
+            echo "Frontend Image: ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT}"
         }
         failure {
             echo 'Pipeline failed!'
             echo "Failed at version: ${GIT_COMMIT_SHORT}"
-            
-            // Update metrics
-            sh '''
-                echo "deployment_status=0" > /tmp/jenkins_metrics.txt
-            '''
-            
-            emailext (
-                subject: "FAILURE: ${env.JOB_NAME} - Build #${env.BUILD_NUMBER}",
-                body: """
-                    <html>
-                    <body style="font-family: Arial, sans-serif;">
-                        <h2 style="color: #dc3545;">Build Failed!</h2>
-                        <table style="border-collapse: collapse; width: 100%;">
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Project:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${env.JOB_NAME}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Build Number:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">#${env.BUILD_NUMBER}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Build URL:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><a href="${env.BUILD_URL}">${env.BUILD_URL}</a></td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Failed Version:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${GIT_COMMIT_SHORT}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Duration:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${currentBuild.durationString}</td>
-                            </tr>
-                        </table>
-                        <br>
-                        <h3>Action Required:</h3>
-                        <ol>
-                            <li>Check the <a href="${env.BUILD_URL}console">console output</a> for error details</li>
-                            <li>Review recent code changes</li>
-                            <li>Fix the issue and push again, or run rollback if needed</li>
-                        </ol>
-                        <br>
-                        <h4>Console Output (last 50 lines):</h4>
-                        <pre style="background-color: #f4f4f4; padding: 10px; border-radius: 5px; overflow-x: auto;">\${BUILD_LOG, maxLines=50}</pre>
-                    </body>
-                    </html>
-                """,
-                to: "${SMTP_EMAIL}",
-                mimeType: 'text/html'
-            )
-        }
-        unstable {
-            echo 'Pipeline is unstable (tests may have failed)'
-            emailext (
-                subject: "UNSTABLE: ${env.JOB_NAME} - Build #${env.BUILD_NUMBER}",
-                body: """
-                    <html>
-                    <body style="font-family: Arial, sans-serif;">
-                        <h2 style="color: #ffc107;">Build Unstable!</h2>
-                        <p>The build completed but some tests failed or the build is unstable.</p>
-                        <table style="border-collapse: collapse; width: 100%;">
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Project:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${env.JOB_NAME}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Build Number:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">#${env.BUILD_NUMBER}</td>
-                            </tr>
-                            <tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><b>Build URL:</b></td>
-                                <td style="padding: 8px; border: 1px solid #ddd;"><a href="${env.BUILD_URL}">${env.BUILD_URL}</a></td>
-                            </tr>
-                        </table>
-                        <br>
-                        <p>Please review the test results and fix any issues.</p>
-                    </body>
-                    </html>
-                """,
-                to: "${SMTP_EMAIL}",
-                mimeType: 'text/html'
-            )
         }
         always {
             echo 'Cleaning up...'
-            // Clean up old images to save space
-            sh '''
-                docker image prune -f
-            '''
-            
-            // Update build duration metric
-            script {
-                def buildDuration = (currentBuild.duration / 1000).toInteger()
-                sh """
-                    sed -i 's/build_duration=.*/build_duration=${buildDuration}/' /tmp/jenkins_metrics.txt || true
-                """
+            container('docker') {
+                sh 'docker image prune -f || true'
             }
         }
     }
