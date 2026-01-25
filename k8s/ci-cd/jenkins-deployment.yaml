@@ -1,0 +1,113 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jenkins
+  namespace: ci-cd
+  labels:
+    app: jenkins
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jenkins
+  template:
+    metadata:
+      labels:
+        app: jenkins
+    spec:
+      serviceAccountName: jenkins-sa
+      securityContext:
+        fsGroup: 1000
+      initContainers:
+      - name: install-docker-cli
+        image: docker:dind
+        command:
+        - sh
+        - -c
+        - |
+          cp /usr/local/bin/docker /var/jenkins_home/docker
+          chmod +x /var/jenkins_home/docker
+        volumeMounts:
+        - name: jenkins-home
+          mountPath: /var/jenkins_home
+        securityContext:
+          runAsUser: 0
+      - name: install-plugins
+        image: jenkins/jenkins:lts
+        command: 
+        - sh
+        - -c
+        - |
+          jenkins-plugin-cli --verbose --plugins \
+            configuration-as-code \
+            job-dsl \
+            workflow-aggregator \
+            git \
+            kubernetes \
+            pipeline-stage-view || true
+          ls -la /usr/share/jenkins/ref/plugins/ || true
+          cp -r /usr/share/jenkins/ref/plugins/* /var/jenkins_home/plugins/ 2>/dev/null || true
+          chown -R 1000:1000 /var/jenkins_home
+        volumeMounts:
+        - name: jenkins-home
+          mountPath: /var/jenkins_home
+        securityContext:
+          runAsUser: 0
+      - name: fix-permissions
+        image: busybox
+        command: 
+        - sh
+        - -c
+        - |
+          chown -R 1000:1000 /var/jenkins_home
+          chmod 666 /var/run/docker.sock
+        volumeMounts:
+        - name: jenkins-home
+          mountPath: /var/jenkins_home
+        - name: docker-sock
+          mountPath: /var/run/docker.sock
+        securityContext:
+          runAsUser: 0
+      containers:
+      - name: jenkins
+        image: jenkins/jenkins:lts
+        securityContext:
+          runAsUser: 1000
+        ports:
+        - containerPort: 8080
+          name: http
+        - containerPort: 50000
+          name: agent
+        env:
+        - name: JAVA_OPTS
+          value: "-Djenkins.install.runSetupWizard=false"
+        - name: CASC_JENKINS_CONFIG
+          value: "/var/jenkins_home/casc_configs/jenkins.yaml"
+        envFrom:
+        - secretRef:
+            name: jenkins-env
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "1000m"
+            memory: "2Gi"
+        volumeMounts:
+        - name: jenkins-home
+          mountPath: /var/jenkins_home
+        - name: jenkins-casc-config
+          mountPath: /var/jenkins_home/casc_configs
+        - name: docker-sock
+          mountPath: /var/run/docker.sock
+      volumes:
+      - name: jenkins-home
+        persistentVolumeClaim:
+          claimName: jenkins-pvc
+      - name: jenkins-casc-config
+        configMap:
+          name: jenkins-casc-config
+      - name: docker-sock
+        hostPath:
+          path: /var/run/docker.sock
+          type: Socket

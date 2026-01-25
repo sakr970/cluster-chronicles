@@ -1602,7 +1602,84 @@ kubectl port-forward svc/kibana 5601:5601 -n logging
 
 ## Part 7: CI/CD with Jenkins (45 minutes)
 
-### Step 7.1: Jenkins PersistentVolume
+### Step 7.1: Create Environment Configuration
+
+First, create a `.env` file in your project root to centralize all configuration:
+
+```bash
+cat > .env << 'EOF'
+# Jenkins Configuration
+JENKINS_ADMIN_ID=admin
+JENKINS_ADMIN_PASSWORD=123
+
+# Gitea Repository Credentials
+GITEA_REPO_URL=https://gitea.kood.tech/mohamedsakr/cluster-chronicles.git
+GITEA_REPO_EMAIL=mohamed.anas.970@gmail.com
+GITEA_TOKEN=d443f6971acf31e4b114cda5f0fe4c48669dcf91
+
+# SMTP Configuration for Notifications
+SMTP_EMAIL=mohamed.anas.970@gmail.com
+SMTP_PASSWORD=your-app-password
+
+# Grafana Configuration
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=admin123
+EOF
+```
+
+Create a script to generate Kubernetes Secrets from the `.env` file:
+
+```bash
+cat > create-secrets.sh << 'EOF'
+#!/bin/bash
+
+# Load environment variables from .env file
+if [ ! -f .env ]; then
+    echo "Error: .env file not found!"
+    exit 1
+fi
+
+# Export all variables from .env
+export $(cat .env | grep -v '^#' | xargs)
+
+# Create jenkins-env secret
+kubectl create secret generic jenkins-env \
+    --from-literal=JENKINS_ADMIN_ID="$JENKINS_ADMIN_ID" \
+    --from-literal=JENKINS_ADMIN_PASSWORD="$JENKINS_ADMIN_PASSWORD" \
+    --from-literal=GITEA_REPO_URL="$GITEA_REPO_URL" \
+    --from-literal=GITEA_REPO_EMAIL="$GITEA_REPO_EMAIL" \
+    --from-literal=GITEA_TOKEN="$GITEA_TOKEN" \
+    --from-literal=SMTP_EMAIL="$SMTP_EMAIL" \
+    --from-literal=SMTP_PASSWORD="$SMTP_PASSWORD" \
+    --namespace=ci-cd \
+    --dry-run=client -o yaml | kubectl apply -f -
+
+# Create grafana-admin secret
+kubectl create secret generic grafana-admin \
+    --from-literal=admin-user="$GRAFANA_ADMIN_USER" \
+    --from-literal=admin-password="$GRAFANA_ADMIN_PASSWORD" \
+    --namespace=monitoring \
+    --dry-run=client -o yaml | kubectl apply -f -
+
+echo "✅ Secrets created successfully!"
+EOF
+
+chmod +x create-secrets.sh
+```
+
+Run the script to create secrets:
+
+```bash
+./create-secrets.sh
+```
+
+**Verify secrets:**
+```bash
+kubectl get secrets -n ci-cd
+kubectl describe secret jenkins-env -n ci-cd
+```
+
+### Step 7.2: Jenkins PersistentVolume
 
 ```bash
 cat > k8s/ci-cd/jenkins-pv.yaml << 'EOF'
@@ -1639,7 +1716,80 @@ spec:
 EOF
 ```
 
-### Step 7.2: Jenkins RBAC
+### Step 7.3: Jenkins Configuration as Code (JCasC)
+
+Create a ConfigMap with Jenkins configuration including job definitions:
+
+```bash
+cat > k8s/ci-cd/jenkins-casc-config.yaml << 'EOF'
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jenkins-casc-config
+  namespace: ci-cd
+data:
+  jenkins.yaml: |
+    jenkins:
+      securityRealm:
+        local:
+          allowsSignup: false
+          users:
+            - id: "${JENKINS_ADMIN_ID}"
+              password: "${JENKINS_ADMIN_PASSWORD}"
+      authorizationStrategy:
+        loggedInUsersCanDoAnything:
+          allowAnonymousRead: false
+      
+      numExecutors: 2
+      mode: NORMAL
+      
+      crumbIssuer:
+        standard:
+          excludeClientIPFromCrumb: true
+    
+    credentials:
+      system:
+        domainCredentials:
+          - credentials:
+              - usernamePassword:
+                  scope: GLOBAL
+                  id: "gitea-token"
+                  username: "${GITEA_REPO_EMAIL}"
+                  password: "${GITEA_TOKEN}"
+                  description: "Gitea Repository Access Token"
+    
+    unclassified:
+      location:
+        url: http://jenkins.ci-cd.svc.cluster.local:8080/
+    
+    jobs:
+      - script: >
+          pipelineJob('cluster-chronicles-pipeline') {
+            description('CI/CD pipeline for Cluster Chronicles application')
+            
+            triggers {
+              scm('H/2 * * * *')
+            }
+            
+            definition {
+              cpsScm {
+                scm {
+                  git {
+                    remote {
+                      url('${GITEA_REPO_URL}')
+                      credentials('gitea-token')
+                    }
+                    branches('*/main')
+                  }
+                }
+                scriptPath('Jenkinsfile')
+              }
+            }
+          }
+EOF
+```
+
+### Step 7.4: Jenkins RBAC
 
 ```bash
 cat > k8s/ci-cd/jenkins-rbac.yaml << 'EOF'
@@ -1681,7 +1831,51 @@ roleRef:
 EOF
 ```
 
-### Step 7.3: Jenkins Deployment
+### Step 7.4: Jenkins RBAC
+
+```bash
+cat > k8s/ci-cd/jenkins-rbac.yaml << 'EOF'
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: jenkins-sa
+  namespace: ci-cd
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: jenkins-deployer
+  namespace: application
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["get", "list", "update", "patch"]
+- apiGroups: [""]
+  resources: ["pods", "services"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["pods/log"]
+  verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: jenkins-deployer-binding
+  namespace: application
+subjects:
+- kind: ServiceAccount
+  name: jenkins-sa
+  namespace: ci-cd
+roleRef:
+  kind: Role
+  name: jenkins-deployer
+  apiGroup: rbac.authorization.k8s.io
+EOF
+```
+
+### Step 7.5: Jenkins Deployment with Docker Support
+
+This deployment includes init containers to install Docker CLI and Jenkins plugins:
 
 ```bash
 cat > k8s/ci-cd/jenkins-deployment.yaml << 'EOF'
@@ -1705,10 +1899,60 @@ spec:
       serviceAccountName: jenkins-sa
       securityContext:
         fsGroup: 1000
-        runAsUser: 1000
+      initContainers:
+      # Init container to install Docker CLI
+      - name: install-docker-cli
+        image: docker:latest
+        command:
+        - sh
+        - -c
+        - |
+          cp /usr/local/bin/docker /var/jenkins_home/docker
+          chmod +x /var/jenkins_home/docker
+          echo "Docker CLI installed to /var/jenkins_home/docker"
+        volumeMounts:
+        - name: jenkins-home
+          mountPath: /var/jenkins_home
+      
+      # Init container to install required plugins
+      - name: install-plugins
+        image: jenkins/jenkins:lts
+        command:
+        - sh
+        - -c
+        - |
+          jenkins-plugin-cli --plugins \
+            configuration-as-code \
+            job-dsl \
+            workflow-aggregator \
+            git \
+            kubernetes
+        volumeMounts:
+        - name: jenkins-home
+          mountPath: /var/jenkins_home
+      
+      # Init container to fix permissions
+      - name: fix-permissions
+        image: busybox
+        command:
+        - sh
+        - -c
+        - |
+          chown -R 1000:1000 /var/jenkins_home
+          chmod 666 /var/run/docker.sock
+        volumeMounts:
+        - name: jenkins-home
+          mountPath: /var/jenkins_home
+        - name: docker-sock
+          mountPath: /var/run/docker.sock
+        securityContext:
+          runAsUser: 0
+      
       containers:
       - name: jenkins
         image: jenkins/jenkins:lts
+        securityContext:
+          runAsUser: 1000
         ports:
         - containerPort: 8080
           name: http
@@ -1717,6 +1961,11 @@ spec:
         env:
         - name: JAVA_OPTS
           value: "-Djenkins.install.runSetupWizard=false"
+        - name: CASC_JENKINS_CONFIG
+          value: /var/jenkins_home/casc_configs
+        envFrom:
+        - secretRef:
+            name: jenkins-env
         resources:
           requests:
             cpu: "500m"
@@ -1727,14 +1976,32 @@ spec:
         volumeMounts:
         - name: jenkins-home
           mountPath: /var/jenkins_home
+        - name: docker-sock
+          mountPath: /var/run/docker.sock
+        - name: casc-config
+          mountPath: /var/jenkins_home/casc_configs
       volumes:
       - name: jenkins-home
         persistentVolumeClaim:
           claimName: jenkins-pvc
+      - name: docker-sock
+        hostPath:
+          path: /var/run/docker.sock
+          type: Socket
+      - name: casc-config
+        configMap:
+          name: jenkins-casc-config
 EOF
 ```
 
-### Step 7.4: Jenkins Service
+**Key Features:**
+- **Docker CLI Installation**: Init container copies Docker binary to persistent volume at `/var/jenkins_home/docker`
+- **Plugin Pre-installation**: Installs Configuration as Code and Job DSL plugins
+- **Permission Fixes**: Sets proper ownership and Docker socket permissions
+- **JCasC Integration**: Automatically configures Jenkins on startup
+- **Environment Variables**: Loaded from `jenkins-env` secret
+
+### Step 7.6: Jenkins Service
 
 ```bash
 cat > k8s/ci-cd/jenkins-service.yaml << 'EOF'
@@ -1761,26 +2028,182 @@ spec:
 EOF
 ```
 
-### Step 7.5: Deploy Jenkins
+### Step 7.6: Jenkins Service
 
 ```bash
-# Apply manifests
+cat > k8s/ci-cd/jenkins-service.yaml << 'EOF'
+apiVersion: v1
+kind: Service
+metadata:
+  name: jenkins
+  namespace: ci-cd
+  labels:
+    app: jenkins
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  - port: 50000
+    targetPort: 50000
+    name: agent
+  selector:
+    app: jenkins
+EOF
+```
+
+### Step 7.7: Update Jenkinsfile for Custom Docker Path
+
+Update your `Jenkinsfile` to use the custom Docker installation:
+
+```groovy
+pipeline {
+    agent any
+    
+    environment {
+        // Docker binary path in Jenkins container
+        DOCKER = '/var/jenkins_home/docker'
+        
+        // Registry configuration
+        REGISTRY_URL = '192.168.56.125:5000'
+        BACKEND_IMAGE = "${REGISTRY_URL}/diagnostic_backend"
+        FRONTEND_IMAGE = "${REGISTRY_URL}/diagnostic_frontend"
+        GIT_COMMIT_SHORT = sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
+    }
+    
+    stages {
+        stage('Build Images') {
+            steps {
+                script {
+                    sh """
+                        ${DOCKER} build -t ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} \
+                                     -t ${BACKEND_IMAGE}:latest \
+                                     ./docker/backend/
+                    """
+                    
+                    sh """
+                        ${DOCKER} build -t ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT} \
+                                     -t ${FRONTEND_IMAGE}:latest \
+                                     ./docker/frontend/
+                    """
+                }
+            }
+        }
+        
+        stage('Push to Registry') {
+            steps {
+                script {
+                    sh """
+                        ${DOCKER} push ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT}
+                        ${DOCKER} push ${BACKEND_IMAGE}:latest
+                        ${DOCKER} push ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT}
+                        ${DOCKER} push ${FRONTEND_IMAGE}:latest
+                    """
+                }
+            }
+        }
+    }
+}
+```
+
+**Note:** All `docker` commands executed in Jenkins now use `${DOCKER}` variable pointing to `/var/jenkins_home/docker`. Docker commands in SSH sessions to remote servers remain as `docker` since they run on those machines.
+
+### Step 7.8: Deploy Jenkins
+
+```bash
+# Apply manifests in order
 kubectl apply -f k8s/ci-cd/jenkins-pv.yaml
 kubectl apply -f k8s/ci-cd/jenkins-pvc.yaml
 kubectl apply -f k8s/ci-cd/jenkins-rbac.yaml
+kubectl apply -f k8s/ci-cd/jenkins-casc-config.yaml
 kubectl apply -f k8s/ci-cd/jenkins-deployment.yaml
 kubectl apply -f k8s/ci-cd/jenkins-service.yaml
 
-# Wait for Jenkins to start
+# Wait for Jenkins to start (may take 2-3 minutes)
 kubectl get pods -n ci-cd -w
+# Press Ctrl+C when pod is Running with 1/1
 
-# Get initial admin password
-kubectl exec -n ci-cd $(kubectl get pod -n ci-cd -l app=jenkins -o jsonpath='{.items[0].metadata.name}') -- cat /var/jenkins_home/secrets/initialAdminPassword
+# Check init container logs to verify Docker installation
+kubectl logs -n ci-cd deployment/jenkins -c install-docker-cli
 
-# Access Jenkins
-MINIKUBE_IP=$(minikube ip)
-echo "Jenkins: http://$MINIKUBE_IP:30080"
-minikube service jenkins -n ci-cd
+# Verify Docker CLI is available
+kubectl exec -n ci-cd deployment/jenkins -- /var/jenkins_home/docker --version
+```
+
+**Expected Output:**
+```
+✅ PersistentVolume created
+✅ PersistentVolumeClaim bound
+✅ ServiceAccount and RBAC configured
+✅ ConfigMap with JCasC configuration created
+✅ Jenkins deployment created (with 3 init containers)
+✅ Service created
+✅ Docker CLI installed at /var/jenkins_home/docker
+✅ Plugins installed: configuration-as-code, job-dsl, workflow-aggregator, git, kubernetes
+```
+
+### Step 7.9: Verify Jenkins Setup
+
+```bash
+# Port-forward to access Jenkins
+kubectl port-forward svc/jenkins 8080:8080 -n ci-cd
+
+# Open browser to http://localhost:8080
+# Login with credentials from .env file:
+# Username: admin
+# Password: 123
+
+# Verify the pipeline job was created automatically
+# You should see: cluster-chronicles-pipeline
+
+# Check Jenkins system logs
+kubectl logs -n ci-cd deployment/jenkins --tail=100
+
+# Verify JCasC configuration was applied
+kubectl logs -n ci-cd deployment/jenkins | grep -i "configuration as code"
+```
+
+### Step 7.10: Test Pipeline Job
+
+```bash
+# Trigger the pipeline manually in Jenkins UI
+# Or wait for SCM polling (every 2 minutes)
+
+# Monitor pipeline execution
+kubectl logs -n ci-cd deployment/jenkins -f
+
+# Check Docker is working in pipeline
+kubectl exec -n ci-cd deployment/jenkins -- /var/jenkins_home/docker ps
+kubectl exec -n ci-cd deployment/jenkins -- /var/jenkins_home/docker images
+```
+
+**Troubleshooting:**
+
+If job doesn't appear:
+```bash
+# Check if plugins are installed
+kubectl exec -n ci-cd deployment/jenkins -- ls /var/jenkins_home/plugins/ | grep -E "job-dsl|configuration-as-code"
+
+# If plugins missing, restart pod to trigger plugin copy
+kubectl delete pod -l app=jenkins -n ci-cd
+kubectl wait --for=condition=ready pod -l app=jenkins -n ci-cd --timeout=180s
+
+# Verify job creation in logs
+kubectl logs -n ci-cd deployment/jenkins | grep -i "cluster-chronicles-pipeline"
+```
+
+If Docker commands fail:
+```bash
+# Verify Docker CLI exists
+kubectl exec -n ci-cd deployment/jenkins -- ls -la /var/jenkins_home/docker
+
+# Check Docker socket permissions
+kubectl exec -n ci-cd deployment/jenkins -- ls -la /var/run/docker.sock
+
+# Test Docker connectivity
+kubectl exec -n ci-cd deployment/jenkins -- /var/jenkins_home/docker version
 ```
 
 ---
@@ -1922,10 +2345,12 @@ kubectl apply -f k8s/monitoring/alertmanager-config.yaml
 kubectl apply -f k8s/monitoring/alertmanager-deployment.yaml
 kubectl apply -f k8s/monitoring/alertmanager-service.yaml
 
-# Access Alertmanager
-MINIKUBE_IP=$(minikube ip)
-echo "Alertmanager: http://$MINIKUBE_IP:30093"
-minikube service alertmanager -n monitoring
+# Verify deployment
+kubectl get pods -n monitoring -l app=alertmanager
+
+# Access Alertmanager via port-forward
+kubectl port-forward svc/alertmanager 9093:9093 -n monitoring
+# Open http://localhost:9093 in your browser
 ```
 
 ---
@@ -1980,27 +2405,28 @@ chmod +x scripts/health-check.sh
 ### Step 9.2: Application Testing
 
 ```bash
-# Test frontend
-curl http://app.local/
+# Test frontend (in terminal 1)
+kubectl port-forward svc/frontend 8080:80 -n application
+# Then in another terminal: curl http://localhost:8080/
 
-# Test backend health
-curl http://app.local/api/check
-
-# Test backend metrics
-kubectl port-forward svc/backend 5000:5000 -n application &
+# Test backend health (in terminal 2)
+kubectl port-forward svc/backend 5000:5000 -n application
+# Then test endpoints:
+curl http://localhost:5000/check
 curl http://localhost:5000/metrics
+curl http://localhost:5000/metrics-old
 ```
 
 ### Step 9.3: Monitoring Testing
 
 ```bash
-# Access Prometheus targets
-kubectl port-forward svc/prometheus 9090:9090 -n monitoring &
+# Access Prometheus (terminal 1)
+kubectl port-forward svc/prometheus 9090:9090 -n monitoring
 # Open http://localhost:9090/targets
 # Verify all targets are UP
 
-# Access Grafana
-kubectl port-forward svc/grafana 3000:3000 -n monitoring &
+# Access Grafana (terminal 2)
+kubectl port-forward svc/grafana 3000:3000 -n monitoring
 # Open http://localhost:3000
 # Login: admin/admin123
 # Import dashboard 315 (Kubernetes cluster monitoring)
@@ -2017,13 +2443,14 @@ kubectl run stress --image=polinux/stress -n application -- stress --cpu 2 --tim
 # Generate some logs
 kubectl run log-generator --image=busybox -n application -- sh -c "while true; do echo 'Test log entry'; sleep 5; done"
 
-# Check Elasticsearch
-kubectl port-forward svc/elasticsearch-http 9200:9200 -n logging &
+# Check Elasticsearch (terminal 1)
+kubectl port-forward svc/elasticsearch-http 9200:9200 -n logging
+# Then test:
 curl http://localhost:9200/_cat/indices?v
 curl http://localhost:9200/cluster-*/_search?size=5 | jq
 
-# Access Kibana
-kubectl port-forward svc/kibana 5601:5601 -n logging &
+# Access Kibana (terminal 2)
+kubectl port-forward svc/kibana 5601:5601 -n logging
 # Open http://localhost:5601
 # Create data view: cluster-*
 # View logs in Discover
@@ -2032,20 +2459,27 @@ kubectl port-forward svc/kibana 5601:5601 -n logging &
 ### Step 9.5: Jenkins Testing
 
 ```bash
-# Get initial password
-kubectl exec -n ci-cd $(kubectl get pod -n ci-cd -l app=jenkins -o jsonpath='{.items[0].metadata.name}') -- cat /var/jenkins_home/secrets/initialAdminPassword
-
-# Access Jenkins
-kubectl port-forward svc/jenkins 8080:8080 -n ci-cd &
+# Access Jenkins (terminal 1)
+kubectl port-forward svc/jenkins 8080:8080 -n ci-cd
 # Open http://localhost:8080
-# Complete setup wizard
+# Login with credentials from .env (admin/123)
 
-# Test kubectl access from Jenkins
-kubectl exec -it -n ci-cd $(kubectl get pod -n ci-cd -l app=jenkins -o jsonpath='{.items[0].metadata.name}') -- sh
+# Verify pipeline job exists
+# Navigate to: cluster-chronicles-pipeline
+
+# Test Docker access from Jenkins
+kubectl exec -it -n ci-cd deployment/jenkins -- sh
 # Inside Jenkins pod:
-> kubectl get deployments -n application
-> kubectl get pods -n application
+> /var/jenkins_home/docker version
+> /var/jenkins_home/docker ps
 > exit
+
+# Trigger a pipeline build
+# Click "Build Now" in Jenkins UI
+# Watch the console output
+
+# Monitor build logs
+kubectl logs -n ci-cd deployment/jenkins -f
 ```
 
 ---
@@ -2176,30 +2610,65 @@ kubectl get pod <backend-pod> -n application -o yaml | grep prometheus
 kubectl exec -it deployment/prometheus -n monitoring -- wget -O- http://backend.application:5000/metrics
 ```
 
+### Issue 5: Jenkins Job Not Appearing
+
+```bash
+# Check if plugins are installed
+kubectl exec -n ci-cd deployment/jenkins -- ls /var/jenkins_home/plugins/ | grep -E "job-dsl|configuration-as-code"
+
+# If plugins missing, restart pod
+kubectl delete pod -l app=jenkins -n ci-cd
+kubectl wait --for=condition=ready pod -l app=jenkins -n ci-cd --timeout=180s
+
+# Verify job creation in logs
+kubectl logs -n ci-cd deployment/jenkins | grep -i "cluster-chronicles"
+```
+
+### Issue 6: Docker Commands Failing in Jenkins Pipeline
+
+```bash
+# Verify Docker CLI exists
+kubectl exec -n ci-cd deployment/jenkins -- ls -la /var/jenkins_home/docker
+
+# Check Docker socket permissions
+kubectl exec -n ci-cd deployment/jenkins -- ls -la /var/run/docker.sock
+
+# Test Docker connectivity
+kubectl exec -n ci-cd deployment/jenkins -- /var/jenkins_home/docker version
+
+# Ensure Jenkinsfile uses ${DOCKER} variable
+# All docker commands should be: ${DOCKER} build, ${DOCKER} push, etc.
+```
+
 ---
 
 ## Next Steps
 
-1. **Import Grafana Dashboards:**
+1. **Configure Jenkins Credentials:**
+   - Update `.env` file with your Git repository credentials
+   - Run `./create-secrets.sh` to update Kubernetes secrets
+   - Verify credentials in Jenkins UI
+
+2. **Import Grafana Dashboards:**
    - Kubernetes Cluster Monitoring (ID: 315)
    - Node Exporter Full (ID: 1860)
    - Pod Monitoring (ID: 6417)
 
-2. **Configure Jenkins Pipeline:**
-   - Install Kubernetes plugin
-   - Configure kubectl in Jenkins
-   - Create pipeline for deployment
+3. **Test CI/CD Pipeline:**
+   - Push changes to Git repository
+   - Watch Jenkins automatically detect and build
+   - Verify Docker images are pushed to registry
 
-3. **Add TLS to Ingress:**
-   - Generate certificates
+4. **Add TLS to Ingress:**
+   - Generate certificates with cert-manager
    - Create TLS secret
    - Update ingress manifest
 
-4. **Implement HorizontalPodAutoscaler:**
+5. **Implement HorizontalPodAutoscaler:**
    - For frontend and backend
    - Based on CPU/memory usage
 
-5. **Add NetworkPolicies:**
+6. **Add NetworkPolicies:**
    - Restrict traffic between namespaces
    - Implement zero-trust networking
 
@@ -2210,14 +2679,16 @@ kubectl exec -it deployment/prometheus -n monitoring -- wget -O- http://backend.
 You've successfully migrated from a 7-VM infrastructure to a Kubernetes-based setup! 🎉
 
 **What You Built:**
-- ✅ 4 isolated namespaces
+- ✅ 4 isolated namespaces (application, ci-cd, monitoring, logging)
 - ✅ Backend + Frontend with Ingress
 - ✅ Prometheus + Grafana monitoring
 - ✅ Elasticsearch + Fluent Bit + Kibana logging
-- ✅ Jenkins CI/CD with RBAC
+- ✅ Jenkins CI/CD with Docker support and JCasC
 - ✅ Persistent storage for stateful components
 - ✅ DaemonSets for node-level agents
 - ✅ StatefulSet for Elasticsearch cluster
+- ✅ Centralized configuration management with .env file
+- ✅ Automated secret creation with create-secrets.sh
 
 **Key Achievements:**
 - Reduced infrastructure from 7 VMs to 1 cluster
@@ -2226,11 +2697,59 @@ You've successfully migrated from a 7-VM infrastructure to a Kubernetes-based se
 - Easy scaling with replicas
 - Built-in service discovery and load balancing
 - Comprehensive monitoring and logging
+- Automated CI/CD with Docker build support
 
-**Access URLs:**
-- Application: http://app.local
-- Prometheus: http://<minikube-ip>:30090
-- Grafana: http://<minikube-ip>:30030
-- Kibana: http://<minikube-ip>:30056
-- Jenkins: http://<minikube-ip>:30080
-- Alertmanager: http://<minikube-ip>:30093
+**Access Services (via port-forward):**
+```bash
+# Application
+kubectl port-forward svc/frontend 8080:80 -n application      # http://localhost:8080
+kubectl port-forward svc/backend 5000:5000 -n application     # http://localhost:5000
+
+# Monitoring
+kubectl port-forward svc/prometheus 9090:9090 -n monitoring   # http://localhost:9090
+kubectl port-forward svc/grafana 3000:3000 -n monitoring      # http://localhost:3000
+kubectl port-forward svc/alertmanager 9093:9093 -n monitoring # http://localhost:9093
+
+# Logging
+kubectl port-forward svc/kibana 5601:5601 -n logging          # http://localhost:5601
+kubectl port-forward svc/elasticsearch-http 9200:9200 -n logging # http://localhost:9200
+
+# CI/CD
+kubectl port-forward svc/jenkins 8080:8080 -n ci-cd           # http://localhost:8080
+```
+
+**Important Files Created:**
+- `.env` - Centralized configuration for all services
+- `create-secrets.sh` - Script to generate Kubernetes secrets from .env
+- `k8s/ci-cd/jenkins-casc-config.yaml` - Jenkins Configuration as Code
+- `k8s/ci-cd/jenkins-deployment.yaml` - Jenkins with Docker CLI support
+- `Jenkinsfile` - Pipeline definition using custom Docker path
+
+**Login Credentials (from .env):**
+- Jenkins: admin / 123
+- Grafana: admin / admin123
+- Gitea: mohamed.anas.970@gmail.com / [token in .env]
+
+**Quick Reference Commands:**
+```bash
+# Check all resources
+kubectl get all -A
+
+# View logs
+kubectl logs -f deployment/jenkins -n ci-cd
+kubectl logs -f deployment/backend -n application
+
+# Execute commands in pod
+kubectl exec -it deployment/jenkins -n ci-cd -- sh
+
+# Scale deployments
+kubectl scale deployment frontend --replicas=3 -n application
+
+# Restart deployments
+kubectl rollout restart deployment/jenkins -n ci-cd
+
+# Update secrets
+./create-secrets.sh  # After editing .env file
+```
+
+Congratulations! Your Kubernetes cluster is ready for production workloads! 🚀
