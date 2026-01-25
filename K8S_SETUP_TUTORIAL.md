@@ -1831,48 +1831,6 @@ roleRef:
 EOF
 ```
 
-### Step 7.4: Jenkins RBAC
-
-```bash
-cat > k8s/ci-cd/jenkins-rbac.yaml << 'EOF'
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: jenkins-sa
-  namespace: ci-cd
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: jenkins-deployer
-  namespace: application
-rules:
-- apiGroups: ["apps"]
-  resources: ["deployments"]
-  verbs: ["get", "list", "update", "patch"]
-- apiGroups: [""]
-  resources: ["pods", "services"]
-  verbs: ["get", "list", "watch"]
-- apiGroups: [""]
-  resources: ["pods/log"]
-  verbs: ["get"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: jenkins-deployer-binding
-  namespace: application
-subjects:
-- kind: ServiceAccount
-  name: jenkins-sa
-  namespace: ci-cd
-roleRef:
-  kind: Role
-  name: jenkins-deployer
-  apiGroup: rbac.authorization.k8s.io
-EOF
-```
-
 ### Step 7.5: Jenkins Deployment with Docker Support
 
 This deployment includes init containers to install Docker CLI and Jenkins plugins:
@@ -2018,32 +1976,6 @@ spec:
   - port: 8080
     targetPort: 8080
     nodePort: 30080
-    protocol: TCP
-    name: http
-  - port: 50000
-    targetPort: 50000
-    name: agent
-  selector:
-    app: jenkins
-EOF
-```
-
-### Step 7.6: Jenkins Service
-
-```bash
-cat > k8s/ci-cd/jenkins-service.yaml << 'EOF'
-apiVersion: v1
-kind: Service
-metadata:
-  name: jenkins
-  namespace: ci-cd
-  labels:
-    app: jenkins
-spec:
-  type: ClusterIP
-  ports:
-  - port: 8080
-    targetPort: 8080
     protocol: TCP
     name: http
   - port: 50000

@@ -146,19 +146,20 @@ spec:
     post {
         success {
             echo 'Pipeline completed successfully!'
-            echo "Deployed version: ${GIT_COMMIT_SHORT}"
-            echo "Backend Image: ${BACKEND_IMAGE}:${GIT_COMMIT_SHORT}"
-            echo "Frontend Image: ${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT}"
+            script {
+                echo "Deployed version: ${env.GIT_COMMIT_SHORT}"
+                echo "Backend Image: ${env.BACKEND_IMAGE}:${env.GIT_COMMIT_SHORT}"
+                echo "Frontend Image: ${env.FRONTEND_IMAGE}:${env.GIT_COMMIT_SHORT}"
+            }
         }
         failure {
             echo 'Pipeline failed!'
-            echo "Failed at version: ${GIT_COMMIT_SHORT}"
+            script {
+                echo "Failed at version: ${env.GIT_COMMIT_SHORT ?: 'unknown'}"
+            }
         }
         always {
-            echo 'Cleaning up...'
-            container('docker') {
-                sh 'docker image prune -f || true'
-            }
+            echo 'Pipeline finished'
         }
     }
 }
