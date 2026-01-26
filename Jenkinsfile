@@ -28,6 +28,7 @@ spec:
     - --host=unix:///var/run/docker.sock
     - --host=tcp://0.0.0.0:2375
     - --insecure-registry=docker-registry.ci-cd.svc.cluster.local:5000
+    - --insecure-registry=10.103.168.32:5000
     workingDir: /home/jenkins/agent
 '''
         }
@@ -36,8 +37,11 @@ spec:
     environment {
         // Registry configuration - in-cluster registry
         REGISTRY_URL = 'docker-registry.ci-cd.svc.cluster.local:5000'
+        REGISTRY_IP = '10.103.168.32:5000'  // ClusterIP for kubelet
         BACKEND_IMAGE = "${REGISTRY_URL}/diagnostic_backend"
         FRONTEND_IMAGE = "${REGISTRY_URL}/diagnostic_frontend"
+        BACKEND_IMAGE_IP = "${REGISTRY_IP}/diagnostic_backend"
+        FRONTEND_IMAGE_IP = "${REGISTRY_IP}/diagnostic_frontend"
         
         // Kubernetes namespace
         APP_NAMESPACE = 'application'
@@ -110,8 +114,8 @@ spec:
                         kubectl apply -f k8s/application/ -n ${APP_NAMESPACE}
                         
                         echo "Updating deployments with new images..."
-                        kubectl set image deployment/backend backend=${BACKEND_IMAGE}:${GIT_COMMIT_SHORT} -n ${APP_NAMESPACE}
-                        kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE}:${GIT_COMMIT_SHORT} -n ${APP_NAMESPACE}
+                        kubectl set image deployment/backend backend=${BACKEND_IMAGE_IP}:${GIT_COMMIT_SHORT} -n ${APP_NAMESPACE}
+                        kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE_IP}:${GIT_COMMIT_SHORT} -n ${APP_NAMESPACE}
                         
                         echo "Waiting for rollout to complete..."
                         kubectl rollout status deployment/backend -n ${APP_NAMESPACE} --timeout=120s
