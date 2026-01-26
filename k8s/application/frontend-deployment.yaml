@@ -19,8 +19,8 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: diagnostic_frontend:latest
-        imagePullPolicy: Never
+        image: docker-registry.ci-cd.svc.cluster.local:5000/diagnostic_frontend:latest
+        imagePullPolicy: Always
         ports:
         - containerPort: 3000
           name: http
