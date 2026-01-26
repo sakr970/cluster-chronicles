@@ -23,7 +23,7 @@ spec:
     spec:
       containers:
       - name: backend
-        image: localhost:30500/diagnostic_backend:latest
+        image: docker-registry.ci-cd.svc.cluster.local:5000/diagnostic_backend:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 5000
