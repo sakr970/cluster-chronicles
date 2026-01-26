@@ -153,8 +153,8 @@ spec:
     spec:
       containers:
       - name: backend
-        image: diagnostic_backend:latest
-        imagePullPolicy: Never
+        image: 10.103.168.32:5000/diagnostic_backend:latest
+        imagePullPolicy: Always
         ports:
         - containerPort: 5000
           name: http
@@ -228,8 +228,8 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: diagnostic_frontend:latest
-        imagePullPolicy: Never
+        image: 10.103.168.32:5000/diagnostic_frontend:latest
+        imagePullPolicy: Always
         ports:
         - containerPort: 3000
           name: http
@@ -333,7 +333,7 @@ kubectl get ingress -n application
 echo "$(minikube ip) app.local" | sudo tee -a /etc/hosts
 
 # Frontend (terminal 1)
-kubectl port-forward svc/frontend 8080:80 -n application
+kubectl port-forward svc/frontend 3000:80 -n application
 # Then test: curl http://localhost:8080/
 
 # Backend (terminal 2)
@@ -1798,6 +1798,29 @@ kubectl run test-registry --image=curlimages/curl --rm -it --restart=Never -- \
 - ✅ **Secure**: Not exposed outside the cluster
 - ✅ **Kubernetes-native**: Uses standard K8s resources
 
+**⚠️ CRITICAL: Registry Address Configuration**
+
+The registry service has a ClusterIP (e.g., `10.103.168.32`) that needs to be used in deployment manifests instead of DNS name:
+
+```bash
+# Get the registry ClusterIP
+kubectl get svc docker-registry -n ci-cd
+# Example output: ClusterIP: 10.103.168.32
+```
+
+**Why use ClusterIP instead of DNS?**
+- **Kubelet** (the component that pulls images) runs on the node, not inside a pod
+- Node DNS resolution doesn't include cluster DNS (CoreDNS)
+- The DNS name `docker-registry.ci-cd.svc.cluster.local` won't resolve for kubelet
+- The ClusterIP is routable from the node and in the insecure registry range (`10.0.0.0/8`)
+
+**Update your deployment manifests:**
+```yaml
+# Use ClusterIP, not DNS name
+image: 10.103.168.32:5000/diagnostic_backend:latest  # ✅ Works
+image: docker-registry.ci-cd.svc.cluster.local:5000/diagnostic_backend:latest  # ❌ Fails with "no such host"
+```
+
 **Alternative Registry Options:**
 
 If you prefer to use a different registry solution, update the `REGISTRY_URL` in your Jenkinsfile:
@@ -2148,8 +2171,11 @@ pipeline {
         
         // Registry configuration - in-cluster registry
         REGISTRY_URL = 'docker-registry.ci-cd.svc.cluster.local:5000'
+        REGISTRY_IP = '10.103.168.32:5000'  // ClusterIP for kubelet
         BACKEND_IMAGE = "${REGISTRY_URL}/diagnostic_backend"
         FRONTEND_IMAGE = "${REGISTRY_URL}/diagnostic_frontend"
+        BACKEND_IMAGE_IP = "${REGISTRY_IP}/diagnostic_backend"
+        FRONTEND_IMAGE_IP = "${REGISTRY_IP}/diagnostic_frontend"
         GIT_COMMIT_SHORT = sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
     }
     
@@ -2492,7 +2518,7 @@ chmod +x scripts/health-check.sh
 
 ```bash
 # Test frontend (in terminal 1)
-kubectl port-forward svc/frontend 8080:80 -n application
+kubectl port-forward svc/frontend 3000:80 -n application
 # Then in another terminal: curl http://localhost:8080/
 
 # Test backend health (in terminal 2)
@@ -2518,9 +2544,16 @@ kubectl port-forward svc/grafana 3000:3000 -n monitoring
 # Import dashboard 315 (Kubernetes cluster monitoring)
 
 # Test alert
-kubectl run stress --image=polinux/stress -n application -- stress --cpu 2 --timeout 600s
+kubectl run stress --image=polinux/stress -n application -- stress --cpu 4 --timeout 600s
+for i in {1..4}; do kubectl run stress-$i --image=polinux/stress -n application -- stress --cpu 2 --timeout 600s; done
 # Wait 5 minutes, check Prometheus alerts
 # Open http://localhost:9090/alerts
+kubectl top nodes
+curl -s http://localhost:9090/api/v1/alerts | jq '.data.alerts[] | {alert: .labels.alertname, state: .state, severity: .labels.severity}'
+
+# Stop stress test
+kubectl delete pod stress -n application
+kubectl delete pod stress-1 stress-2 stress-3 stress-4 -n application
 ```
 
 ### Step 9.4: Logging Testing
@@ -2721,6 +2754,51 @@ kubectl exec -n ci-cd deployment/jenkins -- ls -la /var/run/docker.sock
 
 # Test Docker connectivity
 kubectl exec -n ci-cd deployment/jenkins -- /var/jenkins_home/docker version
+```
+
+### Issue 7: ImagePullBackOff - Registry DNS Not Resolving
+
+**Error:** `Failed to pull image: dial tcp: lookup docker-registry.ci-cd.svc.cluster.local: no such host`
+
+**Root Cause:** Kubelet on Minikube node cannot resolve cluster DNS names (it uses node DNS, not CoreDNS)
+
+**Solution:**
+
+```bash
+# 1. Get the registry ClusterIP
+kubectl get svc docker-registry -n ci-cd
+# Note the CLUSTER-IP (e.g., 10.103.168.32)
+
+# 2. Update deployment manifests to use ClusterIP instead of DNS
+# Before (fails):
+# image: docker-registry.ci-cd.svc.cluster.local:5000/diagnostic_backend:latest
+
+# After (works):
+# image: 10.103.168.32:5000/diagnostic_backend:latest
+
+# 3. Update Jenkinsfile to use ClusterIP when setting images
+# Add to environment section:
+# REGISTRY_IP = '10.103.168.32:5000'
+# BACKEND_IMAGE_IP = "${REGISTRY_IP}/diagnostic_backend"
+# FRONTEND_IMAGE_IP = "${REGISTRY_IP}/diagnostic_frontend"
+
+# 4. In Deploy stage, use IP-based variables:
+# kubectl set image deployment/backend backend=${BACKEND_IMAGE_IP}:${GIT_COMMIT_SHORT} -n application
+
+# 5. Verify insecure registry configuration includes the ClusterIP range
+minikube ssh -- docker info | grep -A 5 "Insecure Registries"
+# Should include: 10.0.0.0/8 or 10.96.0.0/12
+
+# 6. Delete failed pods to trigger new pull with correct image URL
+kubectl delete pod -n application -l app=backend
+kubectl delete pod -n application -l app=frontend
+```
+
+**Why this happens:**
+- DNS name works for **pod-to-pod** communication (uses CoreDNS)
+- DNS name fails for **kubelet image pulls** (uses node DNS)
+- ClusterIP is routable from both pods AND node
+- ClusterIP falls within insecure registry CIDR range
 
 # Ensure Jenkinsfile uses ${DOCKER} variable
 # All docker commands should be: ${DOCKER} build, ${DOCKER} push, etc.
@@ -2788,7 +2866,7 @@ You've successfully migrated from a 7-VM infrastructure to a Kubernetes-based se
 **Access Services (via port-forward):**
 ```bash
 # Application
-kubectl port-forward svc/frontend 8080:80 -n application      # http://localhost:8080
+kubectl port-forward svc/frontend 3000:80 -n application      # http://localhost:8080
 kubectl port-forward svc/backend 5000:5000 -n application     # http://localhost:5000
 
 # Monitoring
@@ -2839,3 +2917,41 @@ kubectl rollout restart deployment/jenkins -n ci-cd
 ```
 
 Congratulations! Your Kubernetes cluster is ready for production workloads! 🚀
+
+
+
+```bash
+# 1. Stop and delete current Minikube
+minikube stop
+minikube delete
+
+# 2. Recreate with recommended resources
+minikube start \
+  --cpus=4 \
+  --memory=4096 \
+  --disk-size=20g \
+  --driver=docker \
+  --insecure-registry="10.0.0.0/8" \
+  --insecure-registry="10.96.0.0/12"
+
+# 3. Enable addons
+minikube addons enable ingress
+minikube addons enable metrics-server
+kubectl apply -f k8s/namespaces/namespaces.yaml
+
+# 4. Verify resources
+minikube status
+kubectl get nodes -o wide
+kubectl top node
+./scripts/create-secrets.sh
+
+# 5. Redeploy all services
+kubectl apply -f k8s/application/
+kubectl apply -f k8s/ci-cd/
+kubectl apply -f k8s/monitoring/
+kubectl apply -f k8s/logging/
+
+# 6. Check all resources
+kubectl get all -A
+kubectl get pods -A -w
+```

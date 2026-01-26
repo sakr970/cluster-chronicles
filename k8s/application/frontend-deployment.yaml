@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: 10.103.168.32:5000/diagnostic_frontend:latest
+        image: 10.100.200.100:5000/diagnostic_frontend:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 3000

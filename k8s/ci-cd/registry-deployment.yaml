@@ -68,6 +68,7 @@ metadata:
     app: docker-registry
 spec:
   type: NodePort
+  clusterIP: 10.100.200.100  # Fixed ClusterIP - won't change on restart
   ports:
   - port: 5000
     targetPort: 5000

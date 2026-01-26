@@ -54,11 +54,22 @@ data:
       # Node Exporter
       - job_name: 'node-exporter'
         kubernetes_sd_configs:
-          - role: node
+          - role: pod
+            namespaces:
+              names:
+                - monitoring
         relabel_configs:
           - source_labels: [__meta_kubernetes_pod_label_app]
             action: keep
             regex: node-exporter
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            action: replace
+            target_label: instance
+          - source_labels: [__meta_kubernetes_pod_ip]
+            action: replace
+            regex: (.+)
+            replacement: $1:9100
+            target_label: __address__
 
       # Kubernetes API Server
       - job_name: 'kubernetes-apiservers'

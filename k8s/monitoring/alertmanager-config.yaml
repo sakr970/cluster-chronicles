@@ -31,8 +31,20 @@ data:
         receiver: 'backend-team'
 
     receivers:
+    - name: 'devops-team'
+      email_configs:
+      - to: 'devops@cluster-chronicles.local'
+        headers:
+          Subject: '[Cluster Chronicles] {{ .GroupLabels.alertname }}'
+    
     - name: 'critical-alerts'
       email_configs:
       - to: 'oncall@cluster-chronicles.local'
         headers:
           Subject: '[CRITICAL] {{ .GroupLabels.alertname }}'
+    
+    - name: 'backend-team'
+      email_configs:
+      - to: 'backend@cluster-chronicles.local'
+        headers:
+          Subject: '[Backend] {{ .GroupLabels.alertname }}'
