@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: docker-registry.ci-cd.svc.cluster.local:5000/diagnostic_frontend:latest
+        image: 192.168.76.2:30500/diagnostic_frontend:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 3000
