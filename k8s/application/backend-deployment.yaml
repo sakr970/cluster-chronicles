@@ -23,7 +23,7 @@ spec:
     spec:
       containers:
       - name: backend
-        image: 192.168.76.2:30500/diagnostic_backend:latest
+        image: localhost:30500/diagnostic_backend:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 5000
