@@ -38,16 +38,25 @@ spec:
         - sh
         - -c
         - |
-          jenkins-plugin-cli --verbose --plugins \
+          # Install plugins to the mounted volume directly
+          export JENKINS_HOME=/var/jenkins_home
+          export REF=/usr/share/jenkins/ref
+          mkdir -p /var/jenkins_home/plugins
+          
+          # Install plugins
+          jenkins-plugin-cli --plugin-download-directory /var/jenkins_home/plugins --plugins \
             configuration-as-code \
             job-dsl \
             workflow-aggregator \
             git \
             kubernetes \
-            pipeline-stage-view || true
-          ls -la /usr/share/jenkins/ref/plugins/ || true
-          cp -r /usr/share/jenkins/ref/plugins/* /var/jenkins_home/plugins/ 2>/dev/null || true
-          chown -R 1000:1000 /var/jenkins_home
+            pipeline-stage-view
+          
+          # Set ownership
+          chown -R 1000:1000 /var/jenkins_home/plugins
+          
+          echo "Plugins installed:"
+          ls -la /var/jenkins_home/plugins/ | grep -E "(job-dsl|configuration-as-code)" || echo "Main plugins check"
         volumeMounts:
         - name: jenkins-home
           mountPath: /var/jenkins_home
