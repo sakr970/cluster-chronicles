@@ -23,6 +23,11 @@ spec:
     env:
     - name: DOCKER_TLS_CERTDIR
       value: ""
+    command:
+    - dockerd
+    - --host=unix:///var/run/docker.sock
+    - --host=tcp://0.0.0.0:2375
+    - --insecure-registry=docker-registry.ci-cd.svc.cluster.local:5000
     workingDir: /home/jenkins/agent
 '''
         }
