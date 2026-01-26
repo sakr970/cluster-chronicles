@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # use official Node.js image as base
 FROM node:20-slim
 
@@ -7,8 +6,7 @@ WORKDIR /app
 
 # copy package files and install dependancies
 COPY package*.json ./
-RUN --mount=type=cache,target=/root/.npm \
-    npm install
+RUN npm install
 
 #copy the rest of app code
 COPY . .
