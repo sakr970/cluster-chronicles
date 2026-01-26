@@ -1,5 +1,0 @@
-- name: restart netdata
-  become: yes
-  systemd:
-    name: netdata
-    state: restarted

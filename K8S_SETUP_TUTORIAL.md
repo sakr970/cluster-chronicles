@@ -1679,7 +1679,155 @@ kubectl get secrets -n ci-cd
 kubectl describe secret jenkins-env -n ci-cd
 ```
 
-### Step 7.2: Jenkins PersistentVolume
+### Step 7.2: Deploy In-Cluster Docker Registry
+
+Before deploying Jenkins, set up a Docker registry inside the cluster to store built images:
+
+```bash
+cat > k8s/ci-cd/registry-deployment.yaml << 'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docker-registry
+  namespace: ci-cd
+  labels:
+    app: docker-registry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: docker-registry
+  template:
+    metadata:
+      labels:
+        app: docker-registry
+    spec:
+      containers:
+      - name: registry
+        image: registry:2
+        ports:
+        - containerPort: 5000
+          name: registry
+          protocol: TCP
+        env:
+        - name: REGISTRY_HTTP_ADDR
+          value: ":5000"
+        - name: REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY
+          value: /var/lib/registry
+        volumeMounts:
+        - name: registry-storage
+          mountPath: /var/lib/registry
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 5000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 5000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: registry-storage
+        persistentVolumeClaim:
+          claimName: registry-pvc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: registry-pvc
+  namespace: ci-cd
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: docker-registry
+  namespace: ci-cd
+  labels:
+    app: docker-registry
+spec:
+  type: ClusterIP
+  ports:
+  - port: 5000
+    targetPort: 5000
+    protocol: TCP
+    name: registry
+  selector:
+    app: docker-registry
+EOF
+```
+
+**Deploy the registry:**
+
+```bash
+kubectl apply -f k8s/ci-cd/registry-deployment.yaml
+
+# Wait for registry to be ready
+kubectl wait --for=condition=ready pod -l app=docker-registry -n ci-cd --timeout=120s
+
+# Verify registry is running
+kubectl get pods -n ci-cd -l app=docker-registry
+kubectl get svc docker-registry -n ci-cd
+
+# Test registry access from within cluster
+kubectl run test-registry --image=curlimages/curl --rm -it --restart=Never -- \
+  curl -s http://docker-registry.ci-cd.svc.cluster.local:5000/v2/_catalog
+```
+
+**Expected Output:**
+```
+✅ deployment.apps/docker-registry created
+✅ persistentvolumeclaim/registry-pvc created
+✅ service/docker-registry created
+✅ Pod is ready
+✅ Registry catalog: {"repositories":[]}
+```
+
+**Why In-Cluster Registry?**
+- ✅ **Self-contained**: No external dependencies
+- ✅ **Fast**: Direct cluster network access
+- ✅ **Simple**: No authentication needed for internal use
+- ✅ **Secure**: Not exposed outside the cluster
+- ✅ **Kubernetes-native**: Uses standard K8s resources
+
+**Alternative Registry Options:**
+
+If you prefer to use a different registry solution, update the `REGISTRY_URL` in your Jenkinsfile:
+
+1. **Minikube Registry Addon** (for development):
+   ```bash
+   minikube addons enable registry
+   # Use: localhost:5000
+   ```
+
+2. **Docker Hub** (public cloud):
+   ```groovy
+   REGISTRY_URL = 'docker.io'
+   BACKEND_IMAGE = "yourusername/diagnostic_backend"
+   ```
+
+3. **Harbor** (enterprise self-hosted):
+   ```bash
+   helm install harbor harbor/harbor
+   # Use: harbor.yourdomain.com
+   ```
+
+4. **Cloud Registries**:
+   - GCR: `gcr.io/project-id`
+   - ECR: `123456789.dkr.ecr.region.amazonaws.com`
+   - ACR: `myregistry.azurecr.io`
+
+For this tutorial, we use the in-cluster registry for simplicity and self-sufficiency.
+
+### Step 7.3: Jenkins PersistentVolume
 
 ```bash
 cat > k8s/ci-cd/jenkins-pv.yaml << 'EOF'
@@ -1716,7 +1864,7 @@ spec:
 EOF
 ```
 
-### Step 7.3: Jenkins Configuration as Code (JCasC)
+### Step 7.4: Jenkins Configuration as Code (JCasC)
 
 Create a ConfigMap with Jenkins configuration including job definitions:
 
@@ -1789,7 +1937,7 @@ data:
 EOF
 ```
 
-### Step 7.4: Jenkins RBAC
+### Step 7.5: Jenkins RBAC
 
 ```bash
 cat > k8s/ci-cd/jenkins-rbac.yaml << 'EOF'
@@ -1831,7 +1979,7 @@ roleRef:
 EOF
 ```
 
-### Step 7.5: Jenkins Deployment with Docker Support
+### Step 7.6: Jenkins Deployment with Docker Support
 
 This deployment includes init containers to install Docker CLI and Jenkins plugins:
 
@@ -1959,7 +2107,7 @@ EOF
 - **JCasC Integration**: Automatically configures Jenkins on startup
 - **Environment Variables**: Loaded from `jenkins-env` secret
 
-### Step 7.6: Jenkins Service
+### Step 7.7: Jenkins Service
 
 ```bash
 cat > k8s/ci-cd/jenkins-service.yaml << 'EOF'
@@ -1986,9 +2134,9 @@ spec:
 EOF
 ```
 
-### Step 7.7: Update Jenkinsfile for Custom Docker Path
+### Step 7.8: Update Jenkinsfile for Kubernetes Agent
 
-Update your `Jenkinsfile` to use the custom Docker installation:
+Update your `Jenkinsfile` to use Kubernetes pod agents with docker-in-docker:
 
 ```groovy
 pipeline {
@@ -1998,8 +2146,8 @@ pipeline {
         // Docker binary path in Jenkins container
         DOCKER = '/var/jenkins_home/docker'
         
-        // Registry configuration
-        REGISTRY_URL = '192.168.56.125:5000'
+        // Registry configuration - in-cluster registry
+        REGISTRY_URL = 'docker-registry.ci-cd.svc.cluster.local:5000'
         BACKEND_IMAGE = "${REGISTRY_URL}/diagnostic_backend"
         FRONTEND_IMAGE = "${REGISTRY_URL}/diagnostic_frontend"
         GIT_COMMIT_SHORT = sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
@@ -2042,10 +2190,16 @@ pipeline {
 
 **Note:** All `docker` commands executed in Jenkins now use `${DOCKER}` variable pointing to `/var/jenkins_home/docker`. Docker commands in SSH sessions to remote servers remain as `docker` since they run on those machines.
 
-### Step 7.8: Deploy Jenkins
+### Step 7.9: Deploy Jenkins and Registry
 
 ```bash
-# Apply manifests in order
+# Apply registry first
+kubectl apply -f k8s/ci-cd/registry-deployment.yaml
+
+# Wait for registry to be ready
+kubectl wait --for=condition=ready pod -l app=docker-registry -n ci-cd --timeout=120s
+
+# Apply Jenkins manifests in order
 kubectl apply -f k8s/ci-cd/jenkins-pv.yaml
 kubectl apply -f k8s/ci-cd/jenkins-pvc.yaml
 kubectl apply -f k8s/ci-cd/jenkins-rbac.yaml
@@ -2076,7 +2230,7 @@ kubectl exec -n ci-cd deployment/jenkins -- /var/jenkins_home/docker --version
 ✅ Plugins installed: configuration-as-code, job-dsl, workflow-aggregator, git, kubernetes
 ```
 
-### Step 7.9: Verify Jenkins Setup
+### Step 7.10: Verify Jenkins Setup
 
 ```bash
 # Port-forward to access Jenkins
@@ -2097,7 +2251,7 @@ kubectl logs -n ci-cd deployment/jenkins --tail=100
 kubectl logs -n ci-cd deployment/jenkins | grep -i "configuration as code"
 ```
 
-### Step 7.10: Test Pipeline Job
+### Step 7.11: Test Pipeline Job
 
 ```bash
 # Trigger the pipeline manually in Jenkins UI

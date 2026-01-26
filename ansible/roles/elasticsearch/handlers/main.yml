@@ -1,6 +1,0 @@
----
-- name: restart elasticsearch
-  community.docker.docker_container:
-    name: elasticsearch
-    state: started
-    restart: yes

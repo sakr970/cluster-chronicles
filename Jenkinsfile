@@ -29,8 +29,8 @@ spec:
     }
 
     environment {
-        // Registry configuration
-        REGISTRY_URL = '192.168.56.125:5000'
+        // Registry configuration - in-cluster registry
+        REGISTRY_URL = 'docker-registry.ci-cd.svc.cluster.local:5000'
         BACKEND_IMAGE = "${REGISTRY_URL}/diagnostic_backend"
         FRONTEND_IMAGE = "${REGISTRY_URL}/diagnostic_frontend"
         
