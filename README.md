@@ -30,6 +30,31 @@ kubectl     # Kubernetes CLI
 minikube    # Local Kubernetes cluster
 ```
 
+### Environment Configuration
+
+Before running the setup, configure your environment variables:
+
+```bash
+# Copy the example configuration
+cp .env.example .env
+
+# Edit the .env file with your preferred credentials
+nano .env
+```
+
+**Key Configuration Variables:**
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `JENKINS_ADMIN_ID` | admin | Jenkins admin username |
+| `JENKINS_ADMIN_PASSWORD` | admin123 | Jenkins admin password |
+| `GRAFANA_ADMIN_USER` | admin | Grafana admin username |
+| `GRAFANA_ADMIN_PASSWORD` | admin123 | Grafana admin password |
+| `SMTP_EMAIL` | your-email@gmail.com | Email for Alertmanager notifications (optional) |
+| `SMTP_PASSWORD` | your-app-password | SMTP password for email notifications (optional) |
+
+**Note:** The setup script automatically creates the `.env` file from `.env.example` if it doesn't exist. You can customize credentials before or after deployment using `./scripts/create-secrets.sh`.
+
 ### Automated Setup (Recommended)
 
 Run the complete setup script that handles everything:
@@ -42,9 +67,10 @@ chmod +x setup-cluster.sh
 **What it does:**
 1. Removes existing Minikube cluster (with confirmation)
 2. Starts fresh cluster with optimal configuration
-3. Deploys all components in correct order
-4. Verifies deployment and tests connectivity
-5. Displays all access URLs
+3. Creates Kubernetes secrets from `.env` file
+4. Deploys all components in correct order
+5. Verifies deployment and tests connectivity
+6. Displays all access URLs
 
 **Duration:** 10-15 minutes
 
@@ -80,12 +106,12 @@ Get Minikube IP: `minikube ip`
 - **Backend:** Port-forward with `kubectl port-forward svc/backend 5000:5000 -n application`
 
 ### CI/CD
-- **Jenkins:** `minikube service jenkins -n ci-cd` (default: admin/123)
+- **Jenkins:** `minikube service jenkins -n ci-cd` (credentials from `.env` file, default: admin/admin123)
 - **Docker Registry:** `<minikube-ip>:<registry-nodeport>`
 
 ### Monitoring
 - **Prometheus:** `minikube service prometheus -n monitoring`
-- **Grafana:** `minikube service grafana -n monitoring` (default: admin/123)
+- **Grafana:** `minikube service grafana -n monitoring` (credentials from `.env` file, default: admin/admin123)
 - **Alertmanager:** `minikube service alertmanager -n monitoring`
 
 ### Logging
@@ -133,7 +159,7 @@ Get Minikube IP: `minikube ip`
 ### Grafana (Visualization)
 
 **Access:** `minikube service grafana -n monitoring`
-**Default Credentials:** admin/admin
+**Default Credentials:** configurable via `.env` file
 
 **Pre-configured Datasources:**
 - Prometheus (default)
@@ -219,6 +245,7 @@ kubectl exec -it elasticsearch-0 -n logging -- curl -s http://localhost:9200/_cl
 ### Jenkins
 
 **Access:** `minikube service jenkins -n ci-cd`
+**Default Credentials:** configurable via `.env` file
 
 **Configuration:**
 - **Storage:** 10Gi PersistentVolume
