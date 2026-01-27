@@ -86,3 +86,73 @@ data:
           annotations:
             summary: "Kubernetes API server is down"
             description: "Cannot reach Kubernetes API server"
+
+      - name: logging_alerts
+        interval: 30s
+        rules:
+
+        - alert: ElasticsearchClusterUnhealthy
+          expr: elasticsearch_cluster_health_status{color="red"} == 1
+          for: 5m
+          labels:
+            severity: critical
+            component: logging
+            team: devops
+          annotations:
+            summary: "Elasticsearch cluster is unhealthy"
+            description: "Elasticsearch cluster {{ $labels.cluster }} status is RED for more than 5 minutes. Data loss may occur."
+
+        - alert: ElasticsearchClusterYellow
+          expr: elasticsearch_cluster_health_status{color="yellow"} == 1
+          for: 10m
+          labels:
+            severity: warning
+            component: logging
+            team: devops
+          annotations:
+            summary: "Elasticsearch cluster status is yellow"
+            description: "Elasticsearch cluster {{ $labels.cluster }} has been in YELLOW state for more than 10 minutes. Some shards are not allocated."
+
+        - alert: ElasticsearchNodeDown
+          expr: up{job="elasticsearch"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            component: logging
+            team: devops
+          annotations:
+            summary: "Elasticsearch node is down"
+            description: "Elasticsearch node {{ $labels.instance }} is down for more than 2 minutes."
+
+        - alert: ElasticsearchDiskSpaceHigh
+          expr: (elasticsearch_filesystem_data_available_bytes / elasticsearch_filesystem_data_size_bytes) * 100 < 10
+          for: 5m
+          labels:
+            severity: warning
+            component: logging
+            team: devops
+          annotations:
+            summary: "Elasticsearch disk space is running low"
+            description: "Elasticsearch node {{ $labels.node }} has less than 10% disk space remaining ({{ $value }}% free)."
+
+        - alert: FluentBitDown
+          expr: up{job="fluent-bit"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            component: logging
+            team: devops
+          annotations:
+            summary: "Fluent Bit is down"
+            description: "Fluent Bit on {{ $labels.instance }} has been down for more than 2 minutes. Logs are not being collected."
+
+        - alert: FluentBitHighErrorRate
+          expr: rate(fluentbit_output_errors_total[5m]) > 10
+          for: 5m
+          labels:
+            severity: warning
+            component: logging
+            team: devops
+          annotations:
+            summary: "Fluent Bit has high error rate"
+            description: "Fluent Bit on {{ $labels.instance }} is experiencing high error rate ({{ $value }} errors/sec). Log forwarding may be failing."

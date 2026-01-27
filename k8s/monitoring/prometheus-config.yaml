@@ -26,6 +26,29 @@ data:
       - job_name: 'prometheus'
         static_configs:
           - targets: ['localhost:9090']
+      - job_name: 'elasticsearch'
+        static_configs:
+          - targets: ['elasticsearch-exporter.logging.svc.cluster.local:9114']
+        relabel_configs:
+          - source_labels: [__address__]
+            target_label: instance
+            replacement: elasticsearch-cluster
+      - job_name: 'fluent-bit'
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names:
+                - logging
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            action: keep
+            regex: fluent-bit
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__address__]
+            action: replace
+            target_label: __address__
+            replacement: $1:2020
 
     # Kubernetes pods with prometheus.io/scrape annotation
       - job_name: 'kubernetes-pods'

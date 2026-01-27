@@ -1,0 +1,78 @@
+# Default deny all ingress
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: ci-cd
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+---
+# Allow Jenkins web UI access
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-jenkins-ingress
+  namespace: ci-cd
+spec:
+  podSelector:
+    matchLabels:
+      app: jenkins
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector: {}  # Allow from any namespace (for web access)
+    ports:
+    - protocol: TCP
+      port: 8080
+    - protocol: TCP
+      port: 50000  # JNLP agent port
+---
+# Allow registry access from Jenkins and application namespace
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-registry-access
+  namespace: ci-cd
+spec:
+  podSelector:
+    matchLabels:
+      app: docker-registry
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector: {}  # From same namespace (Jenkins)
+    - namespaceSelector:
+        matchLabels:
+          name: application  # From application namespace (for image pulls)
+    ports:
+    - protocol: TCP
+      port: 5000
+---
+# Allow egress for Jenkins (to git, docker registry, k8s API)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-jenkins-egress
+  namespace: ci-cd
+spec:
+  podSelector:
+    matchLabels:
+      app: jenkins
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+  - to: # Kubernetes API server
+    - namespaceSelector: {}
+    - podSelector: {}
+  - to: []  # Internet access (for git, docker hub)
