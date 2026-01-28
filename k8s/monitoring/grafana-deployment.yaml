@@ -71,6 +71,8 @@ spec:
         projected:
           sources:
           - configMap:
-              name: grafana-dashboards-cluster
+              name: grafana-dashboard-cluster-performance
           - configMap:
-              name: grafana-dashboards-pods
+              name: grafana-dashboard-pod-container
+          - configMap:
+              name: grafana-dashboard-application
