@@ -30,10 +30,16 @@ spec:
           name: http
         env:
         - name: GF_SECURITY_ADMIN_USER
-          value: "admin"
+          valueFrom:
+            secretKeyRef:
+              name: grafana-admin
+              key: admin-user
         - name: GF_SECURITY_ADMIN_PASSWORD
-          value: "123"
-        - name: GF_USWERS_ALLOW_SIGN_UP
+          valueFrom:
+            secretKeyRef:
+              name: grafana-admin
+              key: admin-password
+        - name: GF_USERS_ALLOW_SIGN_UP
           value: "false"
         resources:
           requests:

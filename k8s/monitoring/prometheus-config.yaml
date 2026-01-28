@@ -94,6 +94,11 @@ data:
             replacement: $1:9100
             target_label: __address__
 
+      # Kube State Metrics - Pod restart monitoring
+      - job_name: 'kube-state-metrics'
+        static_configs:
+          - targets: ['kube-state-metrics.monitoring.svc.cluster.local:8080']
+
       # Kubernetes API Server
       - job_name: 'kubernetes-apiservers'
         kubernetes_sd_configs:

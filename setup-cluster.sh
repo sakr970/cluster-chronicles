@@ -152,15 +152,24 @@ create_secrets() {
     
     # Check if .env file exists
     if [ ! -f .env ]; then
-        print_warning ".env file not found. Creating from .env.example with default values..."
-        if [ -f .env.example ]; then
-            cp .env.example .env
-            print_success ".env file created with default values"
-        else
-            print_warning "No .env.example found. Skipping secret creation."
-            print_info "Secrets can be created later using: ./scripts/create-secrets.sh"
-            return
-        fi
+        print_error ".env file not found!"
+        echo ""
+        echo -e "${YELLOW}Please create .env file with your configuration:${NC}"
+        echo -e "  1. Copy the example file: ${GREEN}cp .env.example .env${NC}"
+        echo -e "  2. Edit .env with your credentials: ${GREEN}nano .env${NC}"
+        echo -e "  3. Run this script again"
+        echo ""
+        print_info "Required variables in .env file:"
+        echo -e "    - JENKINS_ADMIN_ID"
+        echo -e "    - JENKINS_ADMIN_PASSWORD"
+        echo -e "    - GITEA_REPO_EMAIL"
+        echo -e "    - GITEA_TOKEN"
+        echo -e "    - SMTP_EMAIL"
+        echo -e "    - SMTP_PASSWORD"
+        echo -e "    - GRAFANA_ADMIN_USER"
+        echo -e "    - GRAFANA_ADMIN_PASSWORD"
+        echo ""
+        exit 1
     fi
     
     # Source the .env file
@@ -181,7 +190,7 @@ create_secrets() {
     print_info "Creating Grafana secrets..."
     kubectl create secret generic grafana-admin \
         --from-literal=admin-user="${GRAFANA_ADMIN_USER:-admin}" \
-        --from-literal=admin-password="${GRAFANA_ADMIN_PASSWORD:-admin123}" \
+        --from-literal=admin-password="${GRAFANA_ADMIN_PASSWORD:-123}" \
         -n monitoring \
         --dry-run=client -o yaml | kubectl apply -f - > /dev/null 2>&1
     print_success "Grafana secrets created"

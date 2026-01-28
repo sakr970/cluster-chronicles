@@ -19,11 +19,24 @@ spec:
       - name: alertmanager
         image: prom/alertmanager:v0.26.0
         args:
-        - "--config.file=/etc/alertmanager/alertmanager.yml"
+        - "--config.file=/etc/alertmanager-out/alertmanager.yml"
         - "--storage.path=/alertmanager"
         ports:
         - containerPort: 9093
           name: http
+        env:
+        - name: SMTP_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: smtp-email
+              key: admin-user
+              optional: true
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: smtp-token
+              key: admin-password
+              optional: true
         resources:
           requests:
             cpu: "100m"
@@ -34,7 +47,39 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /etc/alertmanager
+        - name: config-out
+          mountPath: /etc/alertmanager-out
+      initContainers:
+      - name: config-reloader
+        image: bhgedigital/envsubst:latest
+        command: ['sh', '-c']
+        args:
+        - |
+          echo "Substituting environment variables in alertmanager config..."
+          export SMTP_EMAIL="${SMTP_EMAIL:-admin@example.com}"
+          export SMTP_PASSWORD="${SMTP_PASSWORD:-changeme}"
+          envsubst < /etc/alertmanager/alertmanager.yml > /etc/alertmanager-out/alertmanager.yml
+          echo "Generated config:"
+          cat /etc/alertmanager-out/alertmanager.yml
+        env:
+        - name: SMTP_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: smtp-credentials
+              key: SMTP_EMAIL
+        - name: SMTP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: smtp-credentials
+              key: SMTP_PASSWORD
+        volumeMounts:
+        - name: config
+          mountPath: /etc/alertmanager
+        - name: config-out
+          mountPath: /etc/alertmanager-out
       volumes:
       - name: config
         configMap:
           name: alertmanager-config
+      - name: config-out
+        emptyDir: {}

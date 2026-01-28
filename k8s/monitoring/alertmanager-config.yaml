@@ -7,10 +7,12 @@ data:
   alertmanager.yml: |-
     global:
       resolve_timeout: 5m
-      smtp_smarthost: 'smtp.example.com:587'
-      smtp_from: 'alertmanager@cluster-chronicles.local'
-      smtp_auth_username: SMTP_EMAIL
-      smtp_auth_password: SMTP_PASSWORD
+      # Configure your SMTP server (e.g., Gmail: smtp.gmail.com:587, Outlook: smtp-mail.outlook.com:587)
+      smtp_smarthost: 'smtp.gmail.com:587'
+      smtp_from: '{{ .ExternalURL }}'
+      smtp_auth_username: '${SMTP_EMAIL}'
+      smtp_auth_password: '${SMTP_PASSWORD}'
+      smtp_require_tls: true
 
     route:
       group_by: ['alertname', 'cluster', 'service']
@@ -33,18 +35,35 @@ data:
     receivers:
     - name: 'devops-team'
       email_configs:
-      - to: 'devops@cluster-chronicles.local'
+      - to: '${SMTP_EMAIL}'
+        send_resolved: true
         headers:
           Subject: '[Cluster Chronicles] {{ .GroupLabels.alertname }}'
+        html: |
+          {{ range .Alerts }}
+          <b>Alert:</b> {{ .Labels.alertname }}<br>
+          <b>Severity:</b> {{ .Labels.severity }}<br>
+          <b>Description:</b> {{ .Annotations.description }}<br>
+          <b>Summary:</b> {{ .Annotations.summary }}<br>
+          {{ end }}
     
     - name: 'critical-alerts'
       email_configs:
-      - to: 'oncall@cluster-chronicles.local'
+      - to: '${SMTP_EMAIL}'
+        send_resolved: true
         headers:
           Subject: '[CRITICAL] {{ .GroupLabels.alertname }}'
+        html: |
+          <b>CRITICAL ALERT</b><br>
+          {{ range .Alerts }}
+          <b>Alert:</b> {{ .Labels.alertname }}<br>
+          <b>Severity:</b> {{ .Labels.severity }}<br>
+          <b>Description:</b> {{ .Annotations.description }}<br>
+          {{ end }}
     
     - name: 'backend-team'
       email_configs:
-      - to: 'backend@cluster-chronicles.local'
+      - to: '${SMTP_EMAIL}'
+        send_resolved: true
         headers:
           Subject: '[Backend] {{ .GroupLabels.alertname }}'

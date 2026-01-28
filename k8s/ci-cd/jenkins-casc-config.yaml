@@ -39,7 +39,7 @@ data:
     unclassified:
       location:
         url: "http://jenkins.ci-cd.svc.cluster.local:8080/"
-        adminAddress: "admin@cluster-chronicles.local"
+        adminAddress: "${SMTP_EMAIL}"
 
     credentials:
       system:
@@ -48,14 +48,14 @@ data:
               - usernamePassword:
                   id: "gitea-token"
                   description: "Gitea credentials for repo access"
-                  username: "${GITEA_REPO_EMAIL:-mohamedsakr}"
-                  password: "${GITEA_TOKEN:-changeme}"
+                  username: "${GITEA_REPO_EMAIL}"
+                  password: "${GITEA_TOKEN}"
                   scope: GLOBAL
 
     jobs:
       - script: >
-          pipelineJob('cluster-chronicles-pipeline') {
-            description('CI/CD pipeline for cluster-chronicles project - auto-created by JCasC')
+          pipelineJob('${GITEA_REPO_NAME}-pipeline') {
+            description('CI/CD pipeline for ${GITEA_REPO_NAME} project - auto-created by JCasC')
             
             triggers {
               scm('H/2 * * * *')  // Poll SCM every 2 minutes
@@ -66,7 +66,7 @@ data:
                 scm {
                   git {
                     remote {
-                      url('https://gitea.kood.tech/mohamedsakr/cluster-chronicles.git')
+                      url('https://gitea.kood.tech/${GITEA_REPO_USERNAME}/${GITEA_REPO_NAME}.git')
                       credentials('gitea-token')
                     }
                     branch('*/main')

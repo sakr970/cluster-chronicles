@@ -44,16 +44,19 @@ nano .env
 
 **Key Configuration Variables:**
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `JENKINS_ADMIN_ID` | admin | Jenkins admin username |
-| `JENKINS_ADMIN_PASSWORD` | admin123 | Jenkins admin password |
-| `GRAFANA_ADMIN_USER` | admin | Grafana admin username |
-| `GRAFANA_ADMIN_PASSWORD` | admin123 | Grafana admin password |
-| `SMTP_EMAIL` | your-email@gmail.com | Email for Alertmanager notifications (optional) |
-| `SMTP_PASSWORD` | your-app-password | SMTP password for email notifications (optional) |
+| Variable | Default | Description | Used By |
+|----------|---------|-------------|----------|
+| `JENKINS_ADMIN_ID` | admin | Jenkins admin username | Jenkins |
+| `JENKINS_ADMIN_PASSWORD` | 123 | Jenkins admin password | Jenkins |
+| `GITEA_REPO_NAME` | cluster-chronicles | Gitea repository name | Jenkins (Git credentials) |
+| `GITEA_REPO_EMAIL` | your-email@gmail.com | Gitea repository username | Jenkins (Git credentials) |
+| `GITEA_TOKEN` | xxxxxxxxxxx | Gitea access token | Jenkins (Git credentials) |
+| `SMTP_EMAIL` | your-email@gmail.com | Email address for notifications | Jenkins, Alertmanager |
+| `SMTP_PASSWORD` | your-app-password | SMTP password (Gmail: App Password) | Jenkins, Alertmanager |
+| `GRAFANA_ADMIN_USER` | admin | Grafana admin username | Grafana |
+| `GRAFANA_ADMIN_PASSWORD` | 123 | Grafana admin password | Grafana |
 
-**Note:** The setup script automatically creates the `.env` file from `.env.example` if it doesn't exist. You can customize credentials before or after deployment using `./scripts/create-secrets.sh`.
+**Note:** The setup script will check if `.env` file exist.
 
 ### Automated Setup (Recommended)
 
@@ -106,12 +109,12 @@ Get Minikube IP: `minikube ip`
 - **Backend:** Port-forward with `kubectl port-forward svc/backend 5000:5000 -n application`
 
 ### CI/CD
-- **Jenkins:** `minikube service jenkins -n ci-cd` (credentials from `.env` file, default: admin/admin123)
+- **Jenkins:** `minikube service jenkins -n ci-cd` (credentials from `.env` file, default: admin/123)
 - **Docker Registry:** `<minikube-ip>:<registry-nodeport>`
 
 ### Monitoring
 - **Prometheus:** `minikube service prometheus -n monitoring`
-- **Grafana:** `minikube service grafana -n monitoring` (credentials from `.env` file, default: admin/admin123)
+- **Grafana:** `minikube service grafana -n monitoring` (credentials from `.env` file, default: admin/123)
 - **Alertmanager:** `minikube service alertmanager -n monitoring`
 
 ### Logging
@@ -346,9 +349,13 @@ kubectl logs -f <pod-name> -n <namespace>
 
 # Describe pod
 kubectl describe pod <pod-name> -n <namespace>
+kubectl describe pod -n ci-cd -l app=jenkins | grep -A 20 "Events:"
 
 # Execute command in pod
 kubectl exec -it <pod-name> -n <namespace> -- /bin/sh
+
+# Restart pod
+kubectl rollout restart deployment/jenkins -n ci-cd
 ```
 
 ### Service Access
@@ -356,14 +363,39 @@ kubectl exec -it <pod-name> -n <namespace> -- /bin/sh
 # List all services
 kubectl get svc --all-namespaces
 
-# Port forward to service
-kubectl port-forward svc/<service-name> <local-port>:<service-port> -n <namespace>
+# Backend API
+kubectl port-forward -n application service/backend 5000:5000
+# Then open: http://localhost:5000
 
-# Access service via minikube
-minikube service <service-name> -n <namespace>
+# Frontend Application
+kubectl port-forward -n application service/frontend 8080:80
+# Then open: http://localhost:8080
 
-# Get service URL
-minikube service <service-name> -n <namespace> --url
+# Jenkins
+kubectl port-forward -n ci-cd service/jenkins 8081:8080
+# Then open: http://localhost:8081
+# Credentials: admin / 123
+
+# Prometheus
+kubectl port-forward -n monitoring service/prometheus 9090:9090
+# Then open: http://localhost:9090
+
+# Grafana
+kubectl port-forward -n monitoring service/grafana 3000:3000
+# Then open: http://localhost:3000
+# Credentials: admin / 123
+
+# Alertmanager
+kubectl port-forward -n monitoring service/alertmanager 9093:9093
+# Then open: http://localhost:9093
+
+# Kibana
+kubectl port-forward -n logging service/kibana 5601:5601
+# Then open: http://localhost:5601
+
+# Elasticsearch
+kubectl port-forward -n logging service/elasticsearch-http 9200:9200
+# Then open: http://localhost:9200
 ```
 
 ### Monitoring & Debugging
@@ -386,133 +418,6 @@ kubectl get pvc --all-namespaces
 kubectl get networkpolicies --all-namespaces
 ```
 
-### Testing
-```bash
-# Test internal connectivity
-kubectl run test-curl --rm -i --restart=Never --image=curlimages/curl -- \
-  curl -s http://backend.application.svc.cluster.local:5000/metrics
-
-# Test Prometheus
-kubectl run test-prometheus --rm -i --restart=Never --image=curlimages/curl -- \
-  curl -s http://prometheus.monitoring.svc.cluster.local:9090/api/v1/status/config
-
-# Test Elasticsearch
-kubectl run test-es --rm -i --restart=Never --image=curlimages/curl -- \
-  curl -s http://elasticsearch.logging.svc.cluster.local:9200/_cluster/health
-```
-
-## Testing & Verification
-
-Complete testing documentation available:
-- **[LIVE_TEST_REPORT.md](LIVE_TEST_REPORT.md)** - Comprehensive test results (76/76 tests passed)
-- **[K8S_CONCEPTS_APPLIED.md](K8S_CONCEPTS_APPLIED.md)** - Kubernetes concepts and implementation details
-- **[K8S_SETUP_TUTORIAL.md](K8S_SETUP_TUTORIAL.md)** - Step-by-step setup guide with explanations
-
-## Troubleshooting
-
-### Pods not starting
-```bash
-# Check pod status
-kubectl get pods -n <namespace>
-
-# View pod details
-kubectl describe pod <pod-name> -n <namespace>
-
-# Check logs
-kubectl logs <pod-name> -n <namespace>
-
-# Check events
-kubectl get events -n <namespace> --sort-by='.lastTimestamp'
-```
-
-### Storage issues
-```bash
-# Check PVC status
-kubectl get pvc --all-namespaces
-
-# Check PV status
-kubectl get pv
-
-# Describe PVC
-kubectl describe pvc <pvc-name> -n <namespace>
-```
-
-### Network connectivity issues
-```bash
-# Test DNS resolution
-kubectl run test-dns --rm -i --restart=Never --image=busybox -- \
-  nslookup kubernetes.default
-
-# Check service endpoints
-kubectl get endpoints -n <namespace>
-
-# Verify network policies
-kubectl get networkpolicies --all-namespaces
-```
-
-### Elasticsearch cluster issues
-```bash
-# Check cluster health
-kubectl exec -it elasticsearch-0 -n logging -- \
-  curl -s http://localhost:9200/_cluster/health | jq
-
-# Check nodes
-kubectl exec -it elasticsearch-0 -n logging -- \
-  curl -s http://localhost:9200/_cat/nodes?v
-
-# Check indices
-kubectl exec -it elasticsearch-0 -n logging -- \
-  curl -s http://localhost:9200/_cat/indices?v
-```
-
-## Project Structure
-
-```
-cluster-chronicles/
-├── k8s/                          # Kubernetes manifests
-│   ├── namespaces/               # Namespace definitions
-│   ├── application/              # Backend & Frontend
-│   ├── ci-cd/                    # Jenkins & Docker Registry
-│   ├── monitoring/               # Prometheus, Grafana, Alertmanager
-│   └── logging/                  # Elasticsearch, Fluent Bit, Kibana
-├── docker/                       # Application Dockerfiles
-│   ├── backend/                  # Backend service
-│   └── frontend/                 # Frontend service
-├── scripts/                      # Utility scripts
-│   ├── create-secrets.sh         # Create Kubernetes secrets
-│   └── health-check.sh           # Health check script
-├── setup-cluster.sh              # Automated setup script
-├── Jenkinsfile                   # CI/CD pipeline definition
-├── README.md                     # This file
-├── K8S_CONCEPTS_APPLIED.md       # Kubernetes concepts guide
-├── K8S_SETUP_TUTORIAL.md         # Detailed setup tutorial
-├── LIVE_TEST_REPORT.md           # Test results and verification
-└── MIGRATION_MAP.md              # VM to Kubernetes migration guide
-```
-
-## Production Deployment Checklist
-
-- ✅ Health probes on all application pods
-- ✅ Resource limits and requests defined
-- ✅ Persistent storage for stateful components
-- ✅ RBAC properly configured
-- ✅ Network policies enforcing security
-- ✅ Monitoring with alerts configured
-- ✅ Centralized logging with Elasticsearch
-- ✅ CI/CD pipeline with Jenkins
-- ✅ High availability for critical components
-- ✅ Documentation and runbooks
-
-## Next Steps
-
-1. **Configure Alertmanager SMTP** for email notifications
-2. **Set up ingress DNS** - Add Minikube IP to `/etc/hosts` for `app.local`
-3. **Configure Jenkins pipeline** - Set up automated builds and deployments
-4. **Create Grafana dashboards** - Customize dashboards for your metrics
-5. **Set up Elasticsearch ILM** - Configure index lifecycle management for log retention
-6. **Enable TLS/SSL** - Add certificates for secure communication
-7. **Scale as needed** - Adjust replica counts based on load
-
 ## Cleanup
 
 ```bash
@@ -533,18 +438,3 @@ minikube delete --purge
 - **Prometheus Documentation:** https://prometheus.io/docs/
 - **Elasticsearch Guide:** https://www.elastic.co/guide/en/elasticsearch/reference/current/index.html
 - **Fluent Bit Documentation:** https://docs.fluentbit.io/
-
-## License
-
-This project is for educational purposes.
-
-## Support
-
-For issues and questions:
-1. Check [K8S_SETUP_TUTORIAL.md](K8S_SETUP_TUTORIAL.md) for detailed setup instructions
-2. Review [LIVE_TEST_REPORT.md](LIVE_TEST_REPORT.md) for verification procedures
-3. Check troubleshooting section above
-
----
-
-**Status:** ✅ Production Ready | **Last Updated:** January 2026
