@@ -58,8 +58,8 @@ data:
           "type": "timeseries",
           "title": "Node Disk Usage",
           "targets": [{
-            "expr": "100 - ((node_filesystem_avail_bytes{mountpoint=\"/\",fstype!=\"tmpfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!=\"tmpfs\"}) * 100)",
-            "legendFormat": "{{instance}} - {{device}}",
+            "expr": "100 - ((node_filesystem_avail_bytes{fstype=~\"ext.|xfs\"} / node_filesystem_size_bytes{fstype=~\"ext.|xfs\"}) * 100)",
+            "legendFormat": "{{mountpoint}}",
             "refId": "A"
           }],
           "fieldConfig": {
@@ -171,38 +171,6 @@ data:
       "refresh": "30s",
       "panels": [
         {
-          "id": 1,
-          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
-          "type": "timeseries",
-          "title": "Container CPU Usage by Pod",
-          "targets": [{
-            "expr": "sum(rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\",image!=\"\"}[5m])) by (namespace, pod)",
-            "legendFormat": "{{namespace}}/{{pod}}",
-            "refId": "A"
-          }],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short"
-            }
-          }
-        },
-        {
-          "id": 2,
-          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
-          "type": "timeseries",
-          "title": "Container Memory Usage by Pod",
-          "targets": [{
-            "expr": "sum(container_memory_working_set_bytes{container!=\"\",container!=\"POD\",image!=\"\"}) by (namespace, pod)",
-            "legendFormat": "{{namespace}}/{{pod}}",
-            "refId": "A"
-          }],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "bytes"
-            }
-          }
-        },
-        {
           "id": 3,
           "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
           "type": "timeseries",
@@ -231,38 +199,6 @@ data:
           "fieldConfig": {
             "defaults": {
               "unit": "short"
-            }
-          }
-        },
-        {
-          "id": 5,
-          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
-          "type": "timeseries",
-          "title": "Network Traffic by Pod (Receive)",
-          "targets": [{
-            "expr": "sum(rate(container_network_receive_bytes_total{pod!=\"\"}[5m])) by (namespace, pod)",
-            "legendFormat": "{{namespace}}/{{pod}}",
-            "refId": "A"
-          }],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "Bps"
-            }
-          }
-        },
-        {
-          "id": 6,
-          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
-          "type": "timeseries",
-          "title": "Network Traffic by Pod (Transmit)",
-          "targets": [{
-            "expr": "sum(rate(container_network_transmit_bytes_total{pod!=\"\"}[5m])) by (namespace, pod)",
-            "legendFormat": "{{namespace}}/{{pod}}",
-            "refId": "A"
-          }],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "Bps"
             }
           }
         },
@@ -427,21 +363,5 @@ data:
             }
           }
         },
-        {
-          "id": 8,
-          "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24},
-          "type": "timeseries",
-          "title": "Application CPU Usage",
-          "targets": [{
-            "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"application\", container!=\"\",container!=\"POD\",image!=\"\"}[5m])) by (pod)",
-            "legendFormat": "{{pod}}",
-            "refId": "A"
-          }],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short"
-            }
-          }
-        }
       ]
     }
