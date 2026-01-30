@@ -29,13 +29,13 @@ spec:
           valueFrom:
             secretKeyRef:
               name: smtp-email
-              key: admin-user
+              key: SMTP_EMAIL
               optional: true
         - name: SMTP_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: smtp-token
-              key: admin-password
+              name: smtp-password
+              key: SMTP_PASSWORD
               optional: true
         resources:
           requests:
@@ -65,12 +65,12 @@ spec:
         - name: SMTP_EMAIL
           valueFrom:
             secretKeyRef:
-              name: smtp-credentials
+              name: smtp-email
               key: SMTP_EMAIL
         - name: SMTP_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: smtp-credentials
+              name: smtp-password
               key: SMTP_PASSWORD
         volumeMounts:
         - name: config

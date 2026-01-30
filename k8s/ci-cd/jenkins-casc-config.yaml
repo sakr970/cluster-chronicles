@@ -18,7 +18,7 @@ data:
       authorizationStrategy:
         loggedInUsersCanDoAnything:
           allowAnonymousRead: false
-      
+        
       clouds:
         - kubernetes:
             name: "kubernetes"
@@ -40,6 +40,32 @@ data:
       location:
         url: "http://jenkins.ci-cd.svc.cluster.local:8080/"
         adminAddress: "${SMTP_EMAIL}"
+
+      mailer:
+        smtpHost: "smtp.gmail.com"
+        smtpPort: 587
+        useSsl: false
+        useTls: true
+        authentication:
+          username: "${SMTP_EMAIL}"
+          password: "${SMTP_PASSWORD}"
+        replyToAddress: "${SMTP_EMAIL}"
+        defaultSuffix: ""
+        charset: "UTF-8"
+
+      email-ext:
+        defaultSubject: "Jenkins Notification: ${PROJECT_NAME} - Build #${BUILD_NUMBER} - ${BUILD_STATUS}!"
+        defaultBody: |
+          <p>Build Details:</p>
+          <ul>
+            <li>Project: ${PROJECT_NAME}</li>
+            <li>Build Number: ${BUILD_NUMBER}</li>
+            <li>Status: ${BUILD_STATUS}</li>
+            <li>URL: <a href="${BUILD_URL}">${BUILD_URL}</a></li>
+          </ul>
+        defaultRecipients: "${SMTP_EMAIL}"
+        defaultReplyTo: "${SMTP_EMAIL}"
+        defaultContentType: "text/html"
 
     credentials:
       system:

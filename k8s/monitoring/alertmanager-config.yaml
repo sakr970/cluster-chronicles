@@ -9,7 +9,7 @@ data:
       resolve_timeout: 5m
       # Configure your SMTP server (e.g., Gmail: smtp.gmail.com:587, Outlook: smtp-mail.outlook.com:587)
       smtp_smarthost: 'smtp.gmail.com:587'
-      smtp_from: '{{ .ExternalURL }}'
+      smtp_from: '${SMTP_EMAIL}'
       smtp_auth_username: '${SMTP_EMAIL}'
       smtp_auth_password: '${SMTP_PASSWORD}'
       smtp_require_tls: true

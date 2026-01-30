@@ -154,18 +154,28 @@ spec:
     
     post {
         success {
-            echo 'Pipeline completed successfully!'
-            script {
-                echo "Deployed version: ${env.GIT_COMMIT_SHORT}"
-                echo "Backend Image: ${env.BACKEND_IMAGE}:${env.GIT_COMMIT_SHORT}"
-                echo "Frontend Image: ${env.FRONTEND_IMAGE}:${env.GIT_COMMIT_SHORT}"
-            }
+                echo 'Pipeline completed successfully!'
+                script {
+                    echo "Deployed version: ${env.GIT_COMMIT_SHORT}"
+                    echo "Backend Image: ${env.BACKEND_IMAGE}:${env.GIT_COMMIT_SHORT}"
+                    echo "Frontend Image: ${env.FRONTEND_IMAGE}:${env.GIT_COMMIT_SHORT}"
+                }
+                emailext (
+                    subject: "Jenkins Success: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                    body: "Build succeeded!\nSee details: ${env.BUILD_URL}",
+                    to: "${env.SMTP_EMAIL}"
+                )
         }
         failure {
-            echo 'Pipeline failed!'
-            script {
-                echo "Failed at version: ${env.GIT_COMMIT_SHORT ?: 'unknown'}"
-            }
+                echo 'Pipeline failed!'
+                script {
+                    echo "Failed at version: ${env.GIT_COMMIT_SHORT ?: 'unknown'}"
+                }
+                emailext (
+                    subject: "Jenkins Failure: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                    body: "Build failed!\nSee details: ${env.BUILD_URL}",
+                    to: "${env.SMTP_EMAIL}"
+                )
         }
         always {
             echo 'Pipeline finished'

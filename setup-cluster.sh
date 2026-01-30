@@ -134,7 +134,7 @@ enable_addons() {
     kubectl wait --namespace ingress-nginx \
         --for=condition=ready pod \
         --selector=app.kubernetes.io/component=controller \
-        --timeout=300s
+        --timeout=60s
     print_success "Ingress controller ready"
 }
 
@@ -162,6 +162,8 @@ create_secrets() {
         print_info "Required variables in .env file:"
         echo -e "    - JENKINS_ADMIN_ID"
         echo -e "    - JENKINS_ADMIN_PASSWORD"
+        echo -e "    - GITEA_REPO_NAME"
+        echo -e "    - GITEA_REPO_USERNAME"
         echo -e "    - GITEA_REPO_EMAIL"
         echo -e "    - GITEA_TOKEN"
         echo -e "    - SMTP_EMAIL"
@@ -179,6 +181,8 @@ create_secrets() {
     kubectl create secret generic jenkins-env \
         --from-literal=JENKINS_ADMIN_ID="${JENKINS_ADMIN_ID}" \
         --from-literal=JENKINS_ADMIN_PASSWORD="${JENKINS_ADMIN_PASSWORD}" \
+        --from-literal=GITEA_REPO_NAME="${GITEA_REPO_NAME:-changeme}" \
+        --from-literal=GITEA_REPO_USERNAME="${GITEA_REPO_USERNAME:-changeme}" \
         --from-literal=GITEA_REPO_EMAIL="${GITEA_REPO_EMAIL:-devops@example.com}" \
         --from-literal=GITEA_TOKEN="${GITEA_TOKEN:-changeme}" \
         --from-literal=SMTP_EMAIL="${SMTP_EMAIL:-admin@example.com}" \
@@ -186,6 +190,16 @@ create_secrets() {
         -n ci-cd \
         --dry-run=client -o yaml | kubectl apply -f - > /dev/null 2>&1
     print_success "Jenkins secrets created"
+
+    print_info "Creating Alertmanager secrets..."
+    # kubectl create secret generic alertmanager-env \
+    #     --from-literal=SMTP_EMAIL="${SMTP_EMAIL:-admin@example.com}" \
+    #     --from-literal=SMTP_PASSWORD="${SMTP_PASSWORD:-changeme}" \
+    #     -n monitoring \
+    #     --dry-run=client -o yaml | kubectl apply -f - > /dev/null 2>&1
+    kubectl create secret generic smtp-email --from-literal=SMTP_EMAIL="${SMTP_EMAIL:-admin@example.com}" -n monitoring
+    kubectl create secret generic smtp-password --from-literal=SMTP_PASSWORD="${SMTP_PASSWORD:-changeme}" -n monitoring
+    print_success "Alertmanager secrets created"
     
     print_info "Creating Grafana secrets..."
     kubectl create secret generic grafana-admin \
@@ -205,7 +219,7 @@ deploy_application() {
     kubectl apply -f k8s/application/
     print_success "Application manifests applied"
     
-    wait_for_pods "application" 180
+    wait_for_pods "application" 60
     
     kubectl get pods -n application
     kubectl get svc -n application
@@ -222,7 +236,7 @@ deploy_cicd() {
     print_success "CI/CD manifests applied"
     
     print_info "Waiting for Jenkins and Registry (this may take a few minutes)..."
-    wait_for_pods "ci-cd" 600
+    wait_for_pods "ci-cd" 180
     
     kubectl get pods -n ci-cd
     kubectl get svc -n ci-cd
@@ -243,8 +257,7 @@ deploy_monitoring() {
     kubectl apply -f k8s/monitoring/alertmanager-config.yaml
     kubectl apply -f k8s/monitoring/grafana-datasources.yaml
     kubectl apply -f k8s/monitoring/grafana-dashboards-config.yaml
-    kubectl apply -f k8s/monitoring/grafana-dashboard-cluster.yaml
-    kubectl apply -f k8s/monitoring/grafana-dashboard-pods.yaml
+    kubectl apply -f k8s/monitoring/grafana-dashboards.yaml
     
     print_info "Deploying monitoring components..."
     kubectl apply -f k8s/monitoring/prometheus-deployment.yaml
@@ -260,11 +273,13 @@ deploy_monitoring() {
     
     kubectl apply -f k8s/monitoring/node-exporter-daemonset.yaml
     kubectl apply -f k8s/monitoring/node-exporter-service.yaml
-    
+
+    kubectl apply -f k8s/monitoring/kube-state-metrics.yaml
+
     print_success "Monitoring manifests applied"
     
     print_info "Waiting for monitoring stack..."
-    wait_for_pods "monitoring" 300
+    wait_for_pods "monitoring" 120
     
     kubectl get pods -n monitoring
     kubectl get svc -n monitoring
@@ -276,16 +291,17 @@ deploy_logging() {
     print_info "Deploying Elasticsearch..."
     kubectl apply -f k8s/logging/elasticsearch-statefulset.yaml
     kubectl apply -f k8s/logging/elasticsearch-service.yaml
-    
+    kubectl apply -f k8s/logging/elasticsearch-exporter.yaml
+
     print_info "Waiting for Elasticsearch cluster (this may take a few minutes)..."
     sleep 30
-    kubectl wait --for=condition=Ready pods -l app=elasticsearch -n logging --timeout=600s || {
+    kubectl wait --for=condition=Ready pods -l app=elasticsearch -n logging --timeout=60s || {
         print_warning "Elasticsearch pods may still be initializing"
     }
     
     print_info "Deploying Fluent Bit..."
-    kubectl apply -f k8s/logging/fluent-bit-config.yaml
     kubectl apply -f k8s/logging/fluent-bit-daemonset.yaml
+    kubectl apply -f k8s/logging/fluent-bit-config.yaml
     
     print_info "Deploying Kibana..."
     kubectl apply -f k8s/logging/kibana-deployment.yaml
@@ -293,7 +309,7 @@ deploy_logging() {
     
     print_success "Logging manifests applied"
     
-    wait_for_pods "logging" 300
+    wait_for_pods "logging" 240
     
     kubectl get pods -n logging
     kubectl get svc -n logging
@@ -301,15 +317,26 @@ deploy_logging() {
 
 deploy_network_policies() {
     print_header "Deploying Network Policies"
-    
-    if [ -d "k8s/network-policies" ]; then
-        print_info "Applying network policies..."
-        kubectl apply -f k8s/network-policies/ 2>/dev/null || {
-            print_warning "Network policies directory not found or empty"
-        }
+    local policies=(
+        "k8s/application/network-policy.yaml"
+        "k8s/ci-cd/network-policy.yaml"
+        "k8s/monitoring/network-policy.yaml"
+        "k8s/logging/network-policy.yaml"
+    )
+    local applied=0
+    for policy in "${policies[@]}"; do
+        if [ -f "$policy" ]; then
+            print_info "Applying $policy..."
+            kubectl apply -f "$policy"
+            applied=1
+        else
+            print_warning "$policy not found."
+        fi
+    done
+    if [ $applied -eq 1 ]; then
         print_success "Network policies applied"
     else
-        print_warning "No network policies directory found (k8s/network-policies/)"
+        print_warning "No network policy files found to apply."
     fi
 }
 

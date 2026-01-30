@@ -50,7 +50,9 @@ spec:
             workflow-aggregator \
             git \
             kubernetes \
-            pipeline-stage-view
+            pipeline-stage-view \
+            email-ext
+
           
           # Set ownership
           chown -R 1000:1000 /var/jenkins_home/plugins

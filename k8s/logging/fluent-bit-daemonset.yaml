@@ -13,6 +13,8 @@ rules:
   resources:
   - namespaces
   - pods
+  - nodes
+  - nodes/proxy
   verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -43,11 +45,23 @@ spec:
     metadata:
       labels:
         app: fluent-bit
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "2020"
+        prometheus.io/path: "/api/v1/metrics/prometheus"
     spec:
       serviceAccountName: fluent-bit
       containers:
       - name: fluent-bit
         image: fluent/fluent-bit:latest
+        ports:
+        - containerPort: 2020
+          name: metrics
+        env:
+        - name: FLUENT_ELASTICSEARCH_HOST
+          value: "elasticsearch"
+        - name: FLUENT_ELASTICSEARCH_PORT
+          value: "9200"
         resources:
           requests:
             cpu: "100m"
@@ -63,6 +77,18 @@ spec:
           readOnly: true
         - name: fluent-bit-config
           mountPath: /fluent-bit/etc/
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 2020
+          initialDelaySeconds: 10
+          periodSeconds: 20
+        readinessProbe:
+          httpGet:
+            path: /api/v1/health
+            port: 2020
+          initialDelaySeconds: 10
+          periodSeconds: 10
       volumes:
       - name: varlog
         hostPath:
