@@ -162,8 +162,7 @@ spec:
                 }
                 emailext (
                     subject: "Jenkins Success: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-                    body: "Build succeeded!\nSee details: ${env.BUILD_URL}",
-                    to: "${SMTP_EMAIL}"
+                    body: "Build succeeded!\nSee details: ${env.BUILD_URL}"
                 )
         }
         failure {
@@ -173,8 +172,7 @@ spec:
                 }
                 emailext (
                     subject: "Jenkins Failure: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-                    body: "Build failed!\nSee details: ${env.BUILD_URL}",
-                    to: "${SMTP_EMAIL}"
+                    body: "Build failed!\nSee details: ${env.BUILD_URL}"
                 )
         }
         always {
