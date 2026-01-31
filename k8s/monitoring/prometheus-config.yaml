@@ -45,10 +45,13 @@ data:
             regex: fluent-bit
           - source_labels: [__meta_kubernetes_pod_name]
             target_label: pod
-          - source_labels: [__address__]
+          # Use the pod IP (not __address__, which may already include a port)
+          - source_labels: [__meta_kubernetes_pod_ip]
             action: replace
             target_label: __address__
             replacement: $1:2020
+          - target_label: __metrics_path__
+            replacement: /api/v1/metrics/prometheus
 
     # Kubernetes pods with prometheus.io/scrape annotation
       - job_name: 'kubernetes-pods'
