@@ -113,12 +113,6 @@ Kubernetes uses a flat network where every pod gets its own IP and can communica
 - Services provide stable endpoints
 - DNS for service discovery
 
-**Test Command:**
-```bash
-kubectl get pods -n application -o wide
-kubectl exec -n application <frontend-pod> -- nslookup backend.application.svc.cluster.local
-```
-
 ---
 
 ## 6. kube-proxy Purpose
@@ -146,7 +140,7 @@ Operators are custom controllers that extend Kubernetes to automate complex appl
 **Answer:**
 
 **Limitations:**
-- Single-node (no true HA)
+- Single-node
 - No real LoadBalancer (uses NodePort)
 - Limited resources
 - No cloud provider integrations
@@ -218,6 +212,8 @@ kubectl describe pod <jenkins-pod> -n ci-cd | grep -A20 "Init Containers"
 ## 12. Application Deployment
 
 ### Q: Are backend and frontend deployments created?
+### Q: Application manifests are successfully applied and deployed
+### Q: Upon startup, backend has 1 replica and frontend 2 replicas
 
 **Answer:** Yes, backend has 1 replica, frontend has 2 replicas.
 
@@ -261,13 +257,10 @@ kubectl port-forward -n application svc/backend 5000:5000
 
 **Common Commands:**
 ```bash
-kubectl get pods -n <namespace>
-kubectl describe pod <pod-name> -n <namespace>
-kubectl logs <pod-name> -n <namespace>
-kubectl logs <pod-name> -n <namespace> --previous
-kubectl get events -n <namespace> --sort-by='.lastTimestamp'
-kubectl exec -it <pod-name> -n <namespace> -- /bin/sh
-kubectl top pods -n <namespace>
+kubectl get pods -n <namespace> # Shows current status of pods.
+kubectl describe pod <pod-name> -n <namespace> # Check events for errors
+kubectl logs <pod-name> -n <namespace> # Check logs
+kubectl exec -it <pod-name> -n <namespace> -- /bin/sh # Pod terminal
 ```
 
 ---
@@ -328,6 +321,7 @@ kubectl get svc --all-namespaces
 ## 17. Persistent Storage Importance
 
 ### Q: Why is persistent storage important?
+### Q: Persistent Volumes (PVs) and Persistent Volume Claims (PVCs) are defined
 
 **Answer:**
 Containers are ephemeral - data is lost when pods restart. PVs/PVCs provide durable storage that survives pod lifecycle.
@@ -410,6 +404,8 @@ kubectl port-forward -n ci-cd svc/jenkins 8081:8080
 ## 21. CI/CD Kubernetes Integration
 
 ### Q: How is Jenkins configured to interact with Kubernetes?
+### Q: Student can articulate their choice of chosen CI/CD tool
+### Q: CI/CD tool is configured to interact with the Kubernetes cluster
 
 **Answer:**
 Jenkins uses Kubernetes plugin with in-cluster configuration:
@@ -447,7 +443,6 @@ kubectl get rolebinding -n ci-cd | grep jenkins
 **Test Command:**
 ```bash
 kubectl get secrets -n ci-cd
-./scripts/create-secrets.sh  # Rotation
 ```
 
 ---
@@ -457,12 +452,10 @@ kubectl get secrets -n ci-cd
 ### Q: How to implement rolling updates and rollbacks?
 
 **Answer:**
+Kubernetes deployments use `RollingUpdate` strategy by default if none is defined in the spec.\
 
 **Commands:**
 ```bash
-# Update deployment
-kubectl set image deployment/backend backend=myapp:v2 -n application
-
 # Watch rollout
 kubectl rollout status deployment/backend -n application
 
@@ -478,9 +471,7 @@ kubectl rollout undo deployment/backend --to-revision=2 -n application
 
 ---
 
-## 24. Prometheus Deployment
-
-### Q: Is Prometheus deployed and configured?
+## 24. Prometheus is deployed and configured to scrape metrics
 
 **Answer:**
 Yes, Prometheus deployed in monitoring namespace with scrape configs for:
@@ -498,9 +489,7 @@ kubectl port-forward -n monitoring svc/prometheus 9090:9090
 
 ---
 
-## 25. Custom Metrics
-
-### Q: How to implement custom metrics?
+## 25. Student can demonstrate how to implement custom metrics in the application and ensure these are scraped by Prometheus
 
 **Answer:**
 
@@ -517,9 +506,7 @@ kubectl exec -n application <backend-pod> -- curl http://localhost:5000/metrics
 
 ---
 
-## 26. Prometheus Service Discovery
-
-### Q: How to configure service discovery?
+## 26. Student can show how to configure Prometheus to use service discovery for scraping metrics and address challenges in ensuring all necessary targets are discovered
 
 **Answer:**
 Uses kubernetes_sd_configs with pod/service role and relabel configs for auto-discovery via K8s API.
@@ -537,9 +524,10 @@ kubectl port-forward -n monitoring svc/prometheus 9090:9090
 ### Q: Are Grafana dashboards configured?
 
 **Answer:**
-Yes, 2 dashboards:
-1. Cluster Performance (node metrics)
-2. Pod and Container (pod metrics)
+Yes, 3 dashboards:
+1. Cluster Performance
+2. Pod and Container
+3. Application Performance Dashboard
 
 **Test Command:**
 ```bash
@@ -549,9 +537,7 @@ kubectl port-forward -n monitoring svc/grafana 3000:3000
 
 ---
 
-## 28. EFK Stack Deployment
-
-### Q: Is EFK stack deployed?
+## 28. EFK stack is deployed and Fluentd/Fluent Bit is configured to collect logs
 
 **Answer:**
 Yes:
@@ -568,9 +554,7 @@ curl http://localhost:9200/_cat/indices?v
 
 ---
 
-## 29. Log Rotation and Retention
-
-### Q: How to set up log rotation in EFK?
+## 29. Student can explain how to set up log rotation and retention policies in the EFK stack and manage log storage to prevent disk space issues
 
 **Answer:**
 Use Elasticsearch Index Lifecycle Management (ILM) policies:
@@ -581,9 +565,7 @@ Or use Curator CronJob to delete old indices.
 
 ---
 
-## 30. Kibana Dashboards
-
-### Q: Are Kibana dashboards demonstrated?
+## 30. Kibana Dashboards are demonstrated
 
 **Answer:**
 Create in Kibana UI:

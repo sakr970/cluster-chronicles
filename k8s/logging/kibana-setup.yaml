@@ -1,0 +1,48 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kibana-setup
+  namespace: logging
+  labels:
+    app: kibana
+spec:
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: kibana-setup
+        image: curlimages/curl:8.1.2
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            KIBANA_URL="http://kibana:5601"
+            
+            # Waiting for Kibana to be ready
+            until curl -s "$KIBANA_URL/api/status" | grep -q '"level":"available"'; do
+              sleep 5
+            done
+            
+            # Creating index pattern
+            curl -X POST "$KIBANA_URL/api/saved_objects/index-pattern/cluster-logs" \
+              -H 'kbn-xsrf: true' \
+              -H 'Content-Type: application/json' \
+              -d '{
+                "attributes": {
+                  "title": "cluster-*",
+                  "timeFieldName": "@timestamp"
+                }
+              }'
+            
+            # Importinf saved objects from mounted config
+            curl -X POST "$KIBANA_URL/api/saved_objects/_import?overwrite=true" \
+              -H 'kbn-xsrf: true' \
+              --form file=@/dashboards/kibana-dashboards.ndjson
+            echo "Kibana setup complete"
+        volumeMounts:
+        - name: kibana-dashboards
+          mountPath: /dashboards
+      volumes:
+      - name: kibana-dashboards
+        configMap:
+          name: kibana-dashboards

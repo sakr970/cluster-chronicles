@@ -356,6 +356,7 @@ kubectl exec -it <pod-name> -n <namespace> -- /bin/sh
 
 # Restart pod
 kubectl rollout restart deployment/jenkins -n ci-cd
+kubectl rollout restart deployment/kibana -n logging
 ```
 
 ### Service Access
