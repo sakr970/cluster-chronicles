@@ -39,13 +39,15 @@ spec:
           httpGet:
             path: /api/status
             port: 5601
-          initialDelaySeconds: 30
+          initialDelaySeconds: 60
           periodSeconds: 10
-          timeoutSeconds: 5
+          timeoutSeconds: 10
+          failureThreshold: 6
         livenessProbe:
           httpGet:
             path: /api/status
             port: 5601
-          initialDelaySeconds: 60
-          periodSeconds: 20
-          timeoutSeconds: 5
+          initialDelaySeconds: 180
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 5

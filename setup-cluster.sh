@@ -306,6 +306,8 @@ deploy_logging() {
     print_info "Deploying Kibana..."
     kubectl apply -f k8s/logging/kibana-deployment.yaml
     kubectl apply -f k8s/logging/kibana-service.yaml
+    kubectl apply -f k8s/logging/kibana-setup.yaml
+    kubectl apply -f k8s/logging/kibana-dashboards.yaml
     
     print_success "Logging manifests applied"
     
