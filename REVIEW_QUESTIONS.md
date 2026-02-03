@@ -1,8 +1,6 @@
 # Cluster Chronicles - Review Questions & Answers
 
-## 1. Kubernetes Architecture Components
-
-### Q: Describe the roles of API server, etcd, controller manager, scheduler, and kubelet.
+## 1. Student demonstrates understanding of key Kubernetes architecture components
 
 **Answer:**
 - **API Server**: Central management hub that processes all REST requests and updates etcd
@@ -21,9 +19,7 @@ kubectl get nodes -o wide
 
 ---
 
-## 2. Kubernetes vs VM-Based Deployments
-
-### Q: Benefits and drawbacks of Kubernetes over traditional VM-based deployments?
+## 2. Student can articulate the benefits and drawbacks of using Kubernetes over traditional VM-based deployments
 
 **Answer:**
 
@@ -43,9 +39,7 @@ kubectl get nodes -o wide
 
 ---
 
-## 3. Namespaces Purpose
-
-### Q: Explain the purpose and benefits of using namespaces.
+## 3. Student can explain the purpose and benefits of using namespaces in Kubernetes
 
 **Answer:**
 Namespaces provide logical isolation within a cluster for multi-tenancy, resource organization, and access control.
@@ -74,9 +68,7 @@ logging       Active   1d
 
 ---
 
-## 4. Deployment vs StatefulSet
-
-### Q: Difference between Deployment and StatefulSet?
+## 4. Student can explain the difference between a Deployment and a StatefulSet in Kubernetes and when to use one over the other
 
 **Answer:**
 
@@ -100,9 +92,7 @@ kubectl get statefulsets -n logging
 
 ---
 
-## 5. Kubernetes Networking Model
-
-### Q: Describe Kubernetes networking model.
+## 5. Student can describe the Kubernetes networking model and how pods communicate with each other across nodes
 
 **Answer:**
 Kubernetes uses a flat network where every pod gets its own IP and can communicate with any other pod without NAT.
@@ -115,27 +105,21 @@ Kubernetes uses a flat network where every pod gets its own IP and can communica
 
 ---
 
-## 6. kube-proxy Purpose
-
-### Q: Explain kube-proxy and service load balancing.
+## 6. Student can explain the purpose of the kube-proxy component in Kubernetes and how it facilitates service load balancing
 
 **Answer:**
 kube-proxy is a network proxy running on each node that maintains network rules for Service load balancing using iptables/IPVS.
 
 ---
 
-## 7. Kubernetes Operators
-
-### Q: Explain Kubernetes Operators.
+## 7. Student can explain the concept of Kubernetes Operators and how they extend Kubernetes functionality
 
 **Answer:**
 Operators are custom controllers that extend Kubernetes to automate complex application management using Custom Resource Definitions (CRDs). They encode operational knowledge for backup, upgrade, scaling.
 
 ---
 
-## 8. Minikube Limitations
-
-### Q: Limitations of Minikube vs production cluster?
+## 8. Student can explain the limitations of Minikube compared to a production Kubernetes cluster and identify features that are not available or behave differently
 
 **Answer:**
 
@@ -155,9 +139,7 @@ kubectl get nodes
 
 ---
 
-## 9. Kubernetes Probes
-
-### Q: Explain readiness, liveness, and startup probes.
+## 9. Student can explain the use Kubernetes probes (readiness, liveness, startup) in deployment manifests
 
 **Answer:**
 
@@ -172,9 +154,7 @@ kubectl describe pod <backend-pod> -n application | grep -A5 Liveness
 
 ---
 
-## 10. Resource Requests and Limits
-
-### Q: What happens if pod exceeds memory limit?
+## 10. Student can explain how to implement resource requests and limits for pods and describe what happens if a pod exceeds its memory limit
 
 **Answer:**
 - **Requests**: Guaranteed resources for scheduling
@@ -190,9 +170,7 @@ kubectl top pods -n application
 
 ---
 
-## 11. Init Containers
-
-### Q: Purpose of init containers and example?
+## 11. Student can explain the purpose of init containers in a pod and provide an example where init containers solve a deployment problem
 
 **Answer:**
 Init containers run and complete before app containers start.
@@ -209,11 +187,9 @@ kubectl describe pod <jenkins-pod> -n ci-cd | grep -A20 "Init Containers"
 
 ---
 
-## 12. Application Deployment
-
-### Q: Are backend and frontend deployments created?
-### Q: Application manifests are successfully applied and deployed
-### Q: Upon startup, backend has 1 replica and frontend 2 replicas
+## 12.  Are backend and frontend deployments created?
+## 13. Application manifests are successfully applied and deployed
+## 14. Upon startup, backend has 1 replica and frontend 2 replicas
 
 **Answer:** Yes, backend has 1 replica, frontend has 2 replicas.
 
@@ -232,9 +208,7 @@ frontend   2/2     2            2
 
 ---
 
-## 13. Services and Ingress
-
-### Q: Are services and ingress configured?
+## 15. Services and Ingress are configured
 
 **Answer:**
 - Services: ClusterIP for internal communication
@@ -249,9 +223,7 @@ kubectl port-forward -n application svc/backend 5000:5000
 
 ---
 
-## 14. Troubleshooting Deployments
-
-### Q: How to troubleshoot deployment issues?
+## 16. Student can troubleshoot deployment issues
 
 **Answer:**
 
@@ -265,9 +237,7 @@ kubectl exec -it <pod-name> -n <namespace> -- /bin/sh # Pod terminal
 
 ---
 
-## 15. Network Policies
-
-### Q: How to configure network policies?
+## 17. Student can explain how to configure network policies to restrict pod-to-pod communication and address security considerations
 
 **Answer:**
 Network policies are firewall rules at pod level using labels.
@@ -296,9 +266,7 @@ kubectl get networkpolicies --all-namespaces
 
 ---
 
-## 16. Service Types
-
-### Q: Difference between ClusterIP, NodePort, LoadBalancer?
+## 18. Student can explain the difference between ClusterIP, NodePort, and LoadBalancer service types and justify the choice of specific service types for components
 
 **Answer:**
 
@@ -318,10 +286,8 @@ kubectl get svc --all-namespaces
 
 ---
 
-## 17. Persistent Storage Importance
-
-### Q: Why is persistent storage important?
-### Q: Persistent Volumes (PVs) and Persistent Volume Claims (PVCs) are defined
+## 19. Student can explain the importance of persistent storage in Kubernetes
+## 20. Persistent Volumes (PVs) and Persistent Volume Claims (PVCs) are defined
 
 **Answer:**
 Containers are ephemeral - data is lost when pods restart. PVs/PVCs provide durable storage that survives pod lifecycle.
@@ -341,9 +307,7 @@ kubectl get pvc --all-namespaces
 
 ---
 
-## 18. PersistentVolume Access Modes
-
-### Q: Difference between RWO, ROX, RWX?
+## 21. Student can explain the difference between ReadWriteOnce, ReadOnlyMany, and ReadWriteMany access modes for PersistentVolumes and justify the choice of access modes used
 
 **Answer:**
 
@@ -360,9 +324,7 @@ kubectl describe pv | grep "Access Modes"
 
 ---
 
-## 19. Data Loss Prevention
-
-### Q: How to handle data loss when pods are rescheduled?
+## 22. Student can explain how to handle potential data loss scenarios when pods with persistent storage are rescheduled to different nodes
 
 **Answer:**
 
@@ -379,9 +341,8 @@ kubectl describe pv | grep "Access Modes"
 
 ---
 
-## 20. CI/CD Tool Deployment
-
-### Q: Is CI/CD tool deployed and why Jenkins?
+## 23. CI/CD tool is deployed on the Kubernetes cluster
+## 24. Student can articulate their choice of chosen CI/CD tool
 
 **Answer:**
 Yes, Jenkins deployed in ci-cd namespace.
@@ -401,11 +362,8 @@ kubectl port-forward -n ci-cd svc/jenkins 8081:8080
 
 ---
 
-## 21. CI/CD Kubernetes Integration
-
-### Q: How is Jenkins configured to interact with Kubernetes?
-### Q: Student can articulate their choice of chosen CI/CD tool
-### Q: CI/CD tool is configured to interact with the Kubernetes cluster
+## 25. CI/CD tool is configured to interact with the Kubernetes cluster
+## 26. CI/CD tool is configured to interact with the Kubernetes cluster
 
 **Answer:**
 Jenkins uses Kubernetes plugin with in-cluster configuration:
@@ -422,9 +380,7 @@ kubectl get rolebinding -n ci-cd | grep jenkins
 
 ---
 
-## 22. Secrets Management
-
-### Q: How to secure secrets in CI/CD?
+## 27. Student can demonstrate how to secure secrets used in the CI/CD pipeline and explain the management and rotation of these secrets
 
 **Answer:**
 
@@ -447,9 +403,7 @@ kubectl get secrets -n ci-cd
 
 ---
 
-## 23. Rolling Updates and Rollbacks
-
-### Q: How to implement rolling updates and rollbacks?
+## 28. Student can explain how to implement rolling updates in deployment strategy and handle failed deployments and rollbacks
 
 **Answer:**
 Kubernetes deployments use `RollingUpdate` strategy by default if none is defined in the spec.\
@@ -471,7 +425,7 @@ kubectl rollout undo deployment/backend --to-revision=2 -n application
 
 ---
 
-## 24. Prometheus is deployed and configured to scrape metrics
+## 29. Prometheus is deployed and configured to scrape metrics
 
 **Answer:**
 Yes, Prometheus deployed in monitoring namespace with scrape configs for:
@@ -489,7 +443,7 @@ kubectl port-forward -n monitoring svc/prometheus 9090:9090
 
 ---
 
-## 25. Student can demonstrate how to implement custom metrics in the application and ensure these are scraped by Prometheus
+## 30. Student can demonstrate how to implement custom metrics in the application and ensure these are scraped by Prometheus
 
 **Answer:**
 
@@ -506,7 +460,7 @@ kubectl exec -n application <backend-pod> -- curl http://localhost:5000/metrics
 
 ---
 
-## 26. Student can show how to configure Prometheus to use service discovery for scraping metrics and address challenges in ensuring all necessary targets are discovered
+## 31. Student can show how to configure Prometheus to use service discovery for scraping metrics and address challenges in ensuring all necessary targets are discovered
 
 **Answer:**
 Uses kubernetes_sd_configs with pod/service role and relabel configs for auto-discovery via K8s API.
@@ -519,7 +473,7 @@ kubectl port-forward -n monitoring svc/prometheus 9090:9090
 
 ---
 
-## 27. Grafana Dashboards
+## 32. Grafana Dashboards
 
 ### Q: Are Grafana dashboards configured?
 
@@ -537,7 +491,7 @@ kubectl port-forward -n monitoring svc/grafana 3000:3000
 
 ---
 
-## 28. EFK stack is deployed and Fluentd/Fluent Bit is configured to collect logs
+## 33. EFK stack is deployed and Fluentd/Fluent Bit is configured to collect logs
 
 **Answer:**
 Yes:
@@ -554,7 +508,7 @@ curl http://localhost:9200/_cat/indices?v
 
 ---
 
-## 29. Student can explain how to set up log rotation and retention policies in the EFK stack and manage log storage to prevent disk space issues
+## 34. Student can explain how to set up log rotation and retention policies in the EFK stack and manage log storage to prevent disk space issues
 
 **Answer:**
 Use Elasticsearch Index Lifecycle Management (ILM) policies:
@@ -565,7 +519,7 @@ Or use Curator CronJob to delete old indices.
 
 ---
 
-## 30. Kibana Dashboards are demonstrated
+## 35. Kibana Dashboards are demonstrated
 
 **Answer:**
 Create in Kibana UI:
@@ -576,14 +530,12 @@ Create in Kibana UI:
 **Test Command:**
 ```bash
 kubectl port-forward -n logging svc/kibana 5601:5601
-# Create index pattern: fluent-bit-*
 ```
 
 ---
 
-## 31. Alert Rules and Alertmanager
-
-### Q: Describe defining alert rules.
+## 36. Student can describe the process of defining alert rules and routing them through Alertmanager
+## 37. Student can show how to configure alerting for frequent pod restarts and implement alert grouping and throttling to reduce alert fatigue
 
 **Answer:**
 Define rules in Prometheus (prometheus-rules.yaml) with expr, for, labels, annotations. Route through Alertmanager to receivers (email, Slack).
@@ -596,64 +548,84 @@ kubectl port-forward -n monitoring svc/alertmanager 9093:9093
 
 ---
 
-## 32-40. Alert Testing
-
-### Alert 1: Node CPU > 80% for 5 minutes
+## 38. Alert 1: NodeHighCPU - CPU > 80% for 5 minutes
 ```bash
-stress-ng --cpu 4 --timeout 360s
-# Check alert at http://localhost:9093/#/alerts
+# Check available CPUs
+minikube ssh "nproc"
+# Stress CPU (adjust --cpu to 80% of nproc)
+minikube ssh "stress-ng --cpu 4 --timeout 360s"
+# Check http://localhost:9093/#/alerts after 5 minutes
 ```
 
-### Alert 2: Disk Space < 20%
+## 39. Alert 2: NodeLowDisk - Disk Space < 20% for 2 minutes
 ```bash
-fallocate -l 20G /tmp/large_file.img
+# Fill disk (adjust size to get below 20% free)
+minikube ssh "fallocate -l 20G large_file.img"
+# Cleanup: minikube ssh "rm large_file.img"
 ```
 
-### Alert 3: Memory > 90% for 5 minutes
+## 40. Alert 3: NodeHighMemory - Memory > 90% for 5 minutes
 ```bash
-stress-ng --vm 2 --vm-bytes 3G --timeout 360s
+# Check available memory
+minikube ssh "free -h"
+# Stress memory (adjust --vm-bytes to ~90% of available)
+minikube ssh "stress-ng --vm 2 --vm-bytes 6G --timeout 360s"
 ```
 
-### Alert 4: Pod Restarting > 3 times in 15 minutes
+## 41. Alert 4: PodRestarting - Rate > 0.2 restarts/sec for 5 minutes
 ```bash
-kubectl run test-crash --image=alpine --restart=Always -- /bin/sh -c "sleep 10; exit 1"
-kubectl get pods | grep test-crash
+# NOTE: This alert is hard to trigger due to Kubernetes exponential backoff
+# After ~5 restarts, backoff delays reach 5+ minutes, keeping rate below 0.2/sec
+# To test properly, lower the alert threshold temporarily in prometheus-rules.yaml:
+# Change: rate(kube_pod_container_status_restarts_total[10m]) > 0.2
+# To: rate(kube_pod_container_status_restarts_total[10m]) > 0.005
+kubectl run test-crash --image=alpine --restart=Always -- /bin/sh -c "sleep 3; exit 1"
+# Check rate: kubectl exec -n monitoring deployment/prometheus -- wget -qO- 'http://localhost:9090/api/v1/query?query=rate(kube_pod_container_status_restarts_total{pod="test-crash"}[10m])'
+kubectl delete pod test-crash
 ```
 
-### Alert 5: Container Memory > 80% of Limit
+## 42. Alert 5: PodHighMemory - Memory > 80% of limit for 5 minutes
 ```bash
-kubectl run mem-stress --image=polinux/stress --restart=Never -- stress --vm 1 --vm-bytes 400M --timeout 300s
+kubectl run mem-stress --image=polinux/stress --restart=Never --limits=memory=500Mi -- stress --vm 1 --vm-bytes 420M --timeout 360s
+kubectl delete pod mem-stress
 ```
 
-### Alert 6: Pod Pending > 5 minutes
+## 43. Alert 6: PodPending - Pod stuck in Pending for 5 minutes
 ```bash
-kubectl run pending-test --image=nginx --requests=cpu=100,memory=100Gi
-kubectl get pods | grep pending-test
+kubectl run pending-test --image=nginx --overrides='{"spec":{"containers":[{"name":"pending-test","image":"nginx","resources":{"requests":{"cpu":"100","memory":"100Gi"}}}]}}'
+kubectl delete pod pending-test
 ```
 
-### Alert 7: Kubernetes API Server Unreachable
+## 44. Alert 7: KubernetesAPIDown - API server unreachable for 1 minute
 ```bash
 minikube pause
-sleep 120
+sleep 90
 minikube unpause
 ```
 
-### Alert 8: Elasticsearch Cluster Yellow/Red
+## 45. Alert 8: ElasticsearchClusterUnhealthy/Yellow - Cluster health degraded
 ```bash
-kubectl delete pod elasticsearch-1 -n logging
-curl http://localhost:9200/_cluster/health
+# Get ES pod name
+ES_POD=$(kubectl get pods -n logging -l app=elasticsearch -o jsonpath='{.items[0].metadata.name}')
+# Create index with replica that can't be satisfied (triggers YELLOW)
+kubectl exec -n logging $ES_POD -- curl -s -X PUT "localhost:9200/test-yellow" -H 'Content-Type: application/json' -d '{"settings":{"number_of_replicas":5}}'
+# Check health
+kubectl exec -n logging $ES_POD -- curl -s "localhost:9200/_cluster/health?pretty" | grep status
+# Wait 1-2 minutes for alert at http://localhost:9093/#/alerts
+# Cleanup: kubectl exec -n logging $ES_POD -- curl -X DELETE "localhost:9200/test-yellow"
 ```
 
-### Alert 9: Fluent Bit Log Collection Errors
+## 46. Alert 9: FluentBitDown/FluentBitHighErrorRate - Log collection issues
 ```bash
-kubectl logs -n logging <fluent-bit-pod> | grep -i error
+# Patch DaemonSet with invalid image to cause pods to fail
+kubectl patch daemonset fluent-bit -n logging --type='json' -p='[{"op":"replace","path":"/spec/template/spec/containers/0/image","value":"invalid-image:latest"}]'
+# Wait 2-3 minutes for alert at http://localhost:9093/#/alerts
+# Restore: kubectl apply -f k8s/logging/
 ```
 
 ---
 
-## 41. RBAC Importance
-
-### Q: Explain RBAC importance with examples.
+## 47. Student can explain the importance of RBAC in Kubernetes setup and provide examples
 
 **Answer:**
 RBAC enforces who can do what in cluster.
@@ -670,9 +642,7 @@ kubectl auth can-i list pods --as=system:serviceaccount:ci-cd:jenkins-sa -n ci-c
 
 ---
 
-## 42. Network Segmentation
-
-### Q: Explain network segmentation with examples.
+## 48. Student can explain the network segmentation within the cluster and provide examples
 
 **Answer:**
 
@@ -687,9 +657,8 @@ kubectl get networkpolicies --all-namespaces
 
 ---
 
-## 43. Kubernetes Secrets Usage
-
-### Q: Explain Kubernetes Secrets and how to use them.
+## 49. Student can explain the use of Kubernetes Secrets for storing sensitive data
+## 50. Student can show how to mount Secrets as volumes or environment variables in pods
 
 **Answer:**
 Secrets store sensitive data in base64 encoding.
@@ -701,14 +670,12 @@ Secrets store sensitive data in base64 encoding.
 **Test Command:**
 ```bash
 kubectl get secrets --all-namespaces
-kubectl get secret jenkins-env -n ci-cd -o jsonpath='{.data.JENKINS_ADMIN_ID}' | base64 -d
+kubectl get secret jenkins-env -n ci-cd -o jsonpath='{.data.JENKINS_ADMIN_ID}' | base64 -d; echo
 ```
 
 ---
 
-## 44. Sensitive Information Security
-
-### Q: Is sensitive info exposed?
+## 51. No sensitive information (API keys, passwords, ssh keys, etc) is exposed in plain text in configuration files or manifests
 
 **Answer:**
 No:
@@ -726,9 +693,7 @@ grep -r "password:" k8s/ | grep -v "\${" | grep -v "#"
 
 ---
 
-## 45. Namespace Organization
-
-### Q: Are appropriate namespaces created?
+## 52. Appropriate namespaces are created for different components of the application
 
 **Answer:**
 Yes, 4 namespaces: application, ci-cd, monitoring, logging
@@ -741,9 +706,7 @@ kubectl get all -n application
 
 ---
 
-## 46. Debugging CrashLoopBackOff
-
-### Q: How to debug CrashLoopBackOff?
+## 53. Student can walk through the process for debugging a pod stuck in a CrashLoopBackOff state and describe the commands used and what to look for
 
 **Answer:**
 
@@ -768,9 +731,7 @@ kubectl delete pod jenkins-xxx -n ci-cd
 
 ---
 
-## 47. Debugging Pending Pods
-
-### Q: How to diagnose Pending pods?
+## 54. Student can explain how to diagnose and resolve a situation where pods are stuck in a Pending state due to insufficient cluster resources
 
 **Answer:**
 
@@ -795,88 +756,3 @@ kubectl get pvc -n monitoring
 # - Create missing PV
 # - Remove node taints
 ```
-
----
-
-## 48. Project Organization
-
-### Q: Is folder structure logical?
-
-**Answer:**
-Yes:
-```
-cluster-chronicles/
-├── k8s/              # K8s manifests by function
-├── docker/           # Dockerfiles
-├── scripts/          # Helper scripts
-├── setup-cluster.sh  # Main setup
-└── README.md         # Documentation
-```
-
----
-
-## 49. Documentation Quality
-
-### Q: Does README have clear overview and setup?
-
-**Answer:**
-Yes, includes:
-- Project overview
-- Architecture
-- Setup instructions (automated + manual)
-- Access points
-- Usage guide
-- Troubleshooting
-
-**Test:**
-```bash
-./setup-cluster.sh  # Should deploy entire cluster
-```
-
----
-
-## 50. Code Quality
-
-### Q: Is code well-organized and follows best practices?
-
-**Answer:**
-
-**Best Practices:**
-- Proper YAML indentation
-- Descriptive names
-- Labels and annotations
-- Resource limits
-- Health probes
-- Bash error handling
-- Comments
-- Declarative configs
-- RBAC enabled
-- Network policies
-- Documentation
-
----
-
-## Summary
-
-**Quick Verification:**
-```bash
-# Deploy everything
-./setup-cluster.sh
-
-# Check all pods
-kubectl get pods --all-namespaces
-
-# Access services
-kubectl port-forward -n monitoring svc/grafana 3000:3000
-kubectl port-forward -n ci-cd svc/jenkins 8081:8080
-kubectl port-forward -n logging svc/kibana 5601:5601
-```
-
-✅ Complete application deployment  
-✅ CI/CD pipeline (Jenkins)  
-✅ Monitoring (Prometheus, Grafana)  
-✅ Logging (EFK stack)  
-✅ Alerting (13 alert rules)  
-✅ Security (RBAC, Network Policies, Secrets)  
-✅ Persistent storage  
-✅ Documentation and automation
